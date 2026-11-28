@@ -114,10 +114,16 @@ check(blocks == ["80m CW (1)", "40m Phone (1)", "20m CW (1)", "20m Digital (1)"]
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent("contests-check-\(UUID().uuidString)")
 defer { try? FileManager.default.removeItem(at: folder) }
 var loaded = ContestList.load(from: folder)
-check(loaded.contests.map(\.id).sorted() == ["ARRL-FIELD-DAY", "SKCC-QSO-PARTY", "SKCC-SAUNTER", "SKCC-SKS",
+check(loaded.contests.map(\.id).sorted() == ["ARRL-FIELD-DAY", "CQ-WW-CW", "SKCC-QSO-PARTY", "SKCC-SAUNTER", "SKCC-SKS",
                                                "SKCC-SKSA", "SKCC-SKSE", "SKCC-WES"] && loaded.problems.isEmpty
       && FileManager.default.fileExists(atPath: folder.appendingPathComponent("README.txt").path),
-      "a new folder gets Field Day's and SKCC's files and a README: \(loaded.problems)")
+      "a new folder gets Field Day's, SKCC's and CQ WW CW's files and a README: \(loaded.problems)")
+if let cqww = loaded.contests.first(where: { $0.id == "CQ-WW-CW" }) {
+    check(cqww.exchange == ["rst_sent", "rst_rcvd", "cqz"] && cqww.dupes == .band && !cqww.serial
+          && cqww.messages.count == 8 && cqww.messages[1] == "{CALL} 5NN {SENT}" && cqww.points == 1
+          && cqww.multipliers.isEmpty,
+          "CQ WW CW: report both ways and CQ zone, once per band, eight CW messages, no scoring")
+} else { check(false, "CQ WW CW's file reads") }
 try! Data("name: Broken\n".utf8).write(to: folder.appendingPathComponent("Broken.txt"))
 try! Data("name: Field Day copy\nid: ARRL-FIELD-DAY\n".utf8).write(to: folder.appendingPathComponent("Copy.txt"))
 try! Data(naqp.fileText.utf8).write(to: folder.appendingPathComponent("NAQP CW.txt"))
@@ -136,11 +142,11 @@ defer { try? FileManager.default.removeItem(at: older) }
 try! FileManager.default.createDirectory(at: older, withIntermediateDirectories: true)
 try! Data("name: My Field Day\nid: ARRL-FIELD-DAY\n".utf8).write(to: older.appendingPathComponent("ARRL Field Day.txt"))
 var olderLoaded = ContestList.load(from: older)
-check(olderLoaded.contests.count == 7 && olderLoaded.contests.contains { $0.name == "My Field Day" },
-      "an older folder gets the SKCC files, and its own Field Day is kept: \(olderLoaded.contests.map(\.name))")
+check(olderLoaded.contests.count == 8 && olderLoaded.contests.contains { $0.name == "My Field Day" },
+      "an older folder gets the SKCC and CQ WW files, and its own Field Day is kept: \(olderLoaded.contests.map(\.name))")
 try! FileManager.default.removeItem(at: older.appendingPathComponent("SKCC Asia Sprint.txt"))
 olderLoaded = ContestList.load(from: older)
-check(olderLoaded.contests.count == 6, "a file you deleted isn't put back")
+check(olderLoaded.contests.count == 7, "a file you deleted isn't put back")
 
 guard let sks = olderLoaded.contests.first(where: { $0.id == "SKCC-SKS" }),
       let qp = olderLoaded.contests.first(where: { $0.id == "SKCC-QSO-PARTY" }),

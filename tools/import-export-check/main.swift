@@ -204,6 +204,16 @@ MainActor.assumeIsolated {
         let plain = Contest.cabrillo([later], contest: noSerial, myCall: "N0ME")
         check(plain.contains("QSO: 14061 PH \(later.utcDateText) \(later.utcTimeText) N0ME 59 1D MDC K1ABC 59 3A NY\n"),
               "Cabrillo: no serials when the contest has none")
+        // CQ WW CW: the reports have their own places, so they aren't
+        // written again with the zone.
+        let cqww = Contest(id: "CQ-WW-CW", name: "CQ WW DX CW", exchange: ["rst_sent", "rst_rcvd", "cqz"],
+                           serial: false, dupes: .band)
+        var dx = earlier
+        dx.call = "DL1ABC"
+        dx["stx_string"] = "5"; dx["cqz"] = "14"
+        check(Contest.cabrillo([dx], contest: cqww, myCall: "N0ME")
+              .contains("QSO: 7030 CW \(dx.utcDateText) \(dx.utcTimeText) N0ME 599 5 DL1ABC 599 14\n"),
+              "Cabrillo for CQ WW CW: each report once, then the zone")
     } catch {
         print("FAIL error:", error)
         exit(1)

@@ -469,8 +469,12 @@ struct Contest: Equatable {
         for qso in contacts.sorted(by: { $0.timeOn < $1.timeOn }) {
             // Sent: the serial (if the contest has one), then your exchange.
             let sent = (contest.serial ? [qso["stx"]] : []) + [qso["stx_string"]]
-            // Received: their serial, then the exchange fields the contest asks for.
-            let received = (contest.serial ? [qso["srx"]] : []) + contest.exchange.map { qso[$0] }
+            // Received: their serial, then the exchange fields the contest
+            // asks for, less the two reports, which have their own places
+            // on the line (CQ WW's "rst sent, rst, zone" gave "599 599 599
+            // 5"; 28 November 2026).
+            let reports: Set<String> = ["rst_sent", "rst_rcvd"]
+            let received = (contest.serial ? [qso["srx"]] : []) + contest.exchange.filter { !reports.contains($0) }.map { qso[$0] }
             let freq = Double(qso["freq"]).map { String(Int(($0 * 1000).rounded())) } ?? "-"
             text += ["QSO:", token(freq), mode(qso["mode"]), qso.utcDateText, qso.utcTimeText,
                      token(myCall), token(qso.rstSent), sent.map(token).joined(separator: " "),
@@ -497,6 +501,31 @@ struct Contest: Equatable {
     dupes: band and mode
     messages: CQ FD {MYCALL} {MYCALL} FD | {CALL} {SENT} | TU {MYCALL} FD | {MYCALL} | {CALL} | AGN? | QRZ? | {SENT}
     submit: dupe sheet
+
+    """
+
+    // CQ World Wide DX Contest, CW (the author, 28 November 2026). The
+    // exchange is a report and your CQ zone; each station counts once per
+    // band. Its scoring isn't in the file: points depend on the other
+    // station's continent and country, and multipliers (zones and
+    // countries) count per band, which the file's scoring can't say, and
+    // a wrong total is worse than none. CQ works the score out from the
+    // Cabrillo log.
+    static let cqwwCWFile = """
+    # CQ World Wide DX Contest, CW: the last full weekend of November, 0000
+    # UTC Saturday to 2400 UTC Sunday. Exchange: a signal report and your
+    # CQ zone, such as 599 5 for the eastern US (put yours in Exchange sent
+    # on the profile; 599 can be RST sent's starting value in Settings >
+    # Logging Form). Each station once per band, 160 to 10 metres, no WARC
+    # bands. The score isn't counted here: CQ works it out from your log.
+    # Submit a Cabrillo log (File > Export…, Cabrillo) at cqww.com, after
+    # checking its header against the rules: https://www.cqww.com/rules.htm
+    name: CQ WW DX CW
+    id: CQ-WW-CW
+    exchange: rst sent, rst, zone
+    serial: no
+    dupes: band
+    messages: CQ TEST {MYCALL} {MYCALL} TEST | {CALL} 5NN {SENT} | TU {MYCALL} TEST | {MYCALL} | {CALL} | AGN? | QRZ? | 5NN {SENT}
 
     """
 
@@ -621,7 +650,7 @@ struct Contest: Equatable {
     // Every file Solid Copy has, Field Day first. One that's new in this
     // version is added to an existing Contests folder once (ContestList).
     static var startingFiles: [(file: String, text: String)] {
-        [("ARRL Field Day.txt", fieldDayFile)] + skcc
+        [("ARRL Field Day.txt", fieldDayFile)] + skcc + [("CQ WW DX CW.txt", cqwwCWFile)]
     }
 
     static let readme = """

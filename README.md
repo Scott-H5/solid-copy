@@ -18,7 +18,7 @@ Solid Copy is an everyday logger, used on the air with VoiceOver. It:
   like, and brings LoTW and QRZ confirmations back
 - warns about dupes, and says each contact's country and whether it's a
   new one, band or mode
-- runs contests (ARRL Field Day and SKCC's sprints), with serial
+- runs contests (ARRL Field Day, CQ WW CW and SKCC's sprints), with serial
   numbers, scores, and CW messages through a WinKeyer
 - tracks QSLs and parks, shows spots, and makes an electronic QSL card
   you can send by email
@@ -1303,6 +1303,19 @@ log, and Contest Score… gives you those totals in the form's order.
   yours to add, as SKCC asks.
 - Start a log for each event (File > New Log > New Contest Log…): the
   score counts every contact in the log.
+
+It also comes with **CQ WW DX CW** (the CQ World Wide DX Contest, CW,
+the last full weekend of November):
+
+- The exchange is RST sent and received and the CQ zone. Put your zone
+  in Exchange sent on the profile ("5" in the eastern US), and 599 as
+  RST sent's starting value in Settings > Logging Form if you like.
+- Each station counts once per band. The CW messages call CQ, send the
+  exchange ("5NN 5") and thank the station.
+- There's no score: CQ WW's points depend on the other station's
+  continent and its multipliers count per band, so CQ works it out from
+  your log. Export a Cabrillo log (File > Export…, Cabrillo) and submit
+  it at cqww.com.
 
 - **File > New Log > New Contest Log…** offers each contest file, and "Other: use
   a profile" for a contest with no file. A contest log comes with a
