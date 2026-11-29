@@ -214,6 +214,11 @@ MainActor.assumeIsolated {
         check(Contest.cabrillo([dx], contest: cqww, myCall: "N0ME")
               .contains("QSO: 7030 CW \(dx.utcDateText) \(dx.utcTimeText) N0ME 599 5 DL1ABC 599 14\n"),
               "Cabrillo for CQ WW CW: each report once, then the zone")
+        var withHeader = cqww
+        withHeader.cabrilloHeader = [("CATEGORY-OPERATOR", "SINGLE-OP"), ("CATEGORY-POWER", "LOW")]
+        let headed = Contest.cabrillo([dx], contest: withHeader, myCall: "N0ME", claimedScore: 1234)
+        check(headed.contains("CALLSIGN: N0ME\nCATEGORY-OPERATOR: SINGLE-OP\nCATEGORY-POWER: LOW\nCLAIMED-SCORE: 1234\nQSO: "),
+              "Cabrillo: the contest file's category lines and the claimed score, after CALLSIGN")
     } catch {
         print("FAIL error:", error)
         exit(1)

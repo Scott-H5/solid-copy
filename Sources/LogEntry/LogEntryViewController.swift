@@ -146,6 +146,9 @@ final class LogEntryViewController: NSViewController, NSTextFieldDelegate, NSSea
     // SKCC's list and your log, worked out when you leave Callsign. Put
     // in empty form fields then, and logged in fields not on the form.
     private var clubNumbers: (call: String, values: [String: String])?
+    // In a contest log, the exchange filled in for the call in Callsign
+    // (fillExchange), so it can come out again if the call changes.
+    private var filledExchange: (call: String, values: [String: String])?
     // "Dupe: W1AW worked …" for the call in the form, shown and (call
     // spelled out) spoken, said first with its lookup (accessibility
     // contract, rule 12), or nil.
@@ -787,6 +790,7 @@ final class LogEntryViewController: NSViewController, NSTextFieldDelegate, NSSea
         spottedPark = nil
         startedAt = nil
         clubNumbers = nil
+        filledExchange = nil
         serialSent = nil
         noBandWarnedFor = nil
         dupeWarning = nil
@@ -1195,6 +1199,7 @@ final class LogEntryViewController: NSViewController, NSTextFieldDelegate, NSSea
         // (leaving Callsign again doesn't restart it).
         if correctingID == nil, Callsign.looksValid(call), startedAt?.call != call { startedAt = (call, Date()) }
         fillClubNumbers(for: call)
+        fillExchange(for: call)
         fillParkFromSpots(for: call)
         let lookingUp = startLookup(for: call)
         // No lookup to say it with (lookups off, or already looked up):
@@ -1280,6 +1285,47 @@ final class LogEntryViewController: NSViewController, NSTextFieldDelegate, NSSea
             }
         }
         clubNumbers = (call, values)
+    }
+
+    // A contest log: the exchange filled in for the station, in fields
+    // still empty. What they gave earlier in this contest (Contest.
+    // earlierExchange), and for a CQ zone nothing else gave, their
+    // country's zone (not for a country spanning several, such as the
+    // US). It's only a start: what they send is what counts, and typing
+    // replaces it. Said with the lookup (exchangeText). Values filled in
+    // for an earlier call in this form come out first.
+    private func fillExchange(for call: String) {
+        if let old = filledExchange {
+            for (adif, value) in old.values where fieldsByName[adif]?.stringValue == value {
+                fieldsByName[adif]?.stringValue = ""
+            }
+            filledExchange = nil
+        }
+        guard correctingID == nil, Callsign.looksValid(call), let id = logbook.info.contest,
+              let contest = ContestList.named(id) else { return }
+        var values = Contest.earlierExchange(for: call, exchange: contest.exchange, in: logbook.contacts)
+        if contest.exchange.contains("cqz"), values["cqz"] == nil, let country = Countries.shared.country(of: call),
+           !country.spansZones, country.cqZone > 0 {
+            values["cqz"] = String(country.cqZone)
+        }
+        var filled: [String: String] = [:]
+        for (adif, value) in values {
+            guard let field = fieldsByName[adif], field.stringValue.trimmingCharacters(in: .whitespaces).isEmpty
+            else { continue }
+            field.stringValue = value
+            filled[adif] = value
+        }
+        filledExchange = filled.isEmpty ? nil : (call, filled)
+    }
+
+    // "Filled in: CQ zone 14", for the lookup line and speech, or empty.
+    // In the exchange's order.
+    private func exchangeText(_ call: String) -> String {
+        guard let filled = filledExchange, filled.call == call else { return "" }
+        let order = formChoices.map(\.adif)
+        let parts = filled.values.sorted { (order.firstIndex(of: $0.key) ?? 99) < (order.firstIndex(of: $1.key) ?? 99) }
+            .map { adif, value in "\(LogField.all.first { $0.adif == adif }?.label ?? adif) \(value)" }
+        return parts.isEmpty ? "" : "Filled in: " + parts.joined(separator: ", ")
     }
 
     // Leaving SKCC number (or Callsign, with one typed): is it this
@@ -1512,6 +1558,14 @@ final class LogEntryViewController: NSViewController, NSTextFieldDelegate, NSSea
 
     private static let contestWindow: TimeInterval = 4 * 24 * 60 * 60
 
+    // The exchange on the form now, as a contest's "dupes new exchange"
+    // compares it (Contest.exchangeValues).
+    private func formExchange(_ contest: Contest) -> [String: String] {
+        var qso = QSO(call: "", timeOn: Date())
+        for field in contest.exchange { qso[field] = onForm(field) ?? "" }
+        return contest.exchangeValues(qso)
+    }
+
     // "Dupe: W1AW worked on 20 meters CW at 14:32 UTC.", or nil.
     private func dupeText(for call: String) -> (shown: String, spoken: String)? {
         guard Callsign.looksValid(call) else { return nil }
@@ -1527,7 +1581,8 @@ final class LogEntryViewController: NSViewController, NSTextFieldDelegate, NSSea
             }
             let band = Bands.normalized(now("band")) ?? now("band")
             guard contest.dupes == .once || !band.isEmpty,
-                  let dupe = contest.dupe(of: call, band: band, mode: modeNow(), in: logbook.contacts) else { return nil }
+                  let dupe = contest.dupe(of: call, band: band, mode: modeNow(), in: logbook.contacts,
+                                          exchange: formExchange(contest)) else { return nil }
             let how = [Self.spokenBand(dupe["band"]), dupe["mode"]].filter { !$0.isEmpty }.joined(separator: " ")
             let rest = " worked on \(how) at " + Self.spokenUTCTime.string(from: dupe.timeOn) + " UTC."
             return ("Dupe: \(call)" + rest, "Dupe: \(Callsign.spoken(call))" + rest)
@@ -1751,16 +1806,24 @@ final class LogEntryViewController: NSViewController, NSTextFieldDelegate, NSSea
     // The call's club numbers for the lookup line ("SKCC 12345T. ") and
     // speech ("SKCC 12345 Tribune"), or empty.
     // A park the call is spotted at comes after them (fillParkFromSpots).
+    // Club numbers, the park, and a contest exchange filled in, for the
+    // lookup line and speech.
     private func clubsShown(_ call: String) -> String {
         let park = spottedParkText(call).shown
-        guard let clubs = clubNumbers, clubs.call == call, !clubs.values.isEmpty else { return park }
-        return ClubNumbers.shown(clubs.values) + ". " + park
+        // Each part ends ". ", as the park's does.
+        let exchange = exchangeText(call)
+        let filled = exchange.isEmpty ? "" : exchange + ". "
+        guard let clubs = clubNumbers, clubs.call == call, !clubs.values.isEmpty else { return filled + park }
+        return ClubNumbers.shown(clubs.values) + ". " + filled + park
     }
 
     private func clubsSpoken(_ call: String) -> String {
         let park = spottedParkText(call).spoken
-        guard let clubs = clubNumbers, clubs.call == call else { return park }
-        return [ClubNumbers.spoken(clubs.values), park].filter { !$0.isEmpty }.joined(separator: ", ")
+        let exchange = exchangeText(call)
+        guard let clubs = clubNumbers, clubs.call == call else {
+            return [exchange, park].filter { !$0.isEmpty }.joined(separator: ", ")
+        }
+        return [ClubNumbers.spoken(clubs.values), exchange, park].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     // Says a lookup at the level chosen for lookups, or in full if

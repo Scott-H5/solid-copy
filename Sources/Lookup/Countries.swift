@@ -192,3 +192,13 @@ struct CountryTable {
         return nil
     }
 }
+
+// Where a call is, for a contest's points by place and its country
+// multiplier (Contest.Place, which keeps the contest code free of the
+// country data). Nil until cty.dat has been fetched, or for a call in no
+// country (/MM).
+extension Contest {
+    @MainActor static func place(of call: String) -> Place? {
+        Countries.shared.country(of: call).map { Place(country: $0.name, continent: $0.continent) }
+    }
+}

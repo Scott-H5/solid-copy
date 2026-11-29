@@ -120,10 +120,136 @@ check(loaded.contests.map(\.id).sorted() == ["ARRL-FIELD-DAY", "CQ-WW-CW", "SKCC
       "a new folder gets Field Day's, SKCC's and CQ WW CW's files and a README: \(loaded.problems)")
 if let cqww = loaded.contests.first(where: { $0.id == "CQ-WW-CW" }) {
     check(cqww.exchange == ["rst_sent", "rst_rcvd", "cqz"] && cqww.dupes == .band && !cqww.serial
-          && cqww.messages.count == 8 && cqww.messages[1] == "{CALL} 5NN {SENT}" && cqww.points == 1
-          && cqww.multipliers.isEmpty,
-          "CQ WW CW: report both ways and CQ zone, once per band, eight CW messages, no scoring")
+          && cqww.messages.count == 8 && cqww.messages[1] == "{CALL} 5NN {SENT}"
+          && cqww.multipliers == ["country", "cqz"] && cqww.multipliersPerBand && cqww.pointRules.count == 4
+          && cqww.cabrilloHeader.first?.name == "CATEGORY-OPERATOR" && cqww.cabrilloHeader.count == 6,
+          "CQ WW CW: report both ways and CQ zone, once per band, eight CW messages, points by place, "
+          + "zones and countries per band, Cabrillo categories")
+    check(Contest.parse(cqww.fileText, knownFields: Set(LogField.all.map(\.adif))) == .success(cqww),
+          "CQ WW CW written out reads back the same")
+
+    // Points by place, CQ WW's way: own country 0, own continent 1, North
+    // America to North America 2, another continent 3. Places are made
+    // up here, as the app's country data would give them.
+    let places: [String: Contest.Place] = [
+        "N0ME": .init(country: "United States", continent: "NA"), "K1ABC": .init(country: "United States", continent: "NA"),
+        "VE3XYZ": .init(country: "Canada", continent: "NA"), "DL1ABC": .init(country: "Germany", continent: "EU"),
+        "LU1AA": .init(country: "Argentina", continent: "SA"),
+    ]
+    func dx(_ call: String, _ band: String, _ zone: String, minute: Double) -> QSO {
+        var q = QSO(call: call, timeOn: Date(timeIntervalSince1970: 1_800_000_000 + minute * 60))
+        q["band"] = band; q["mode"] = "CW"; q["cqz"] = zone; q.rstSent = "599"; q.rstReceived = "599"
+        return q
+    }
+    let weekend = [dx("K1ABC", "20m", "05", minute: 1), dx("VE3XYZ", "20m", "4", minute: 2),
+                   dx("DL1ABC", "20m", "14", minute: 3), dx("DL1ABC", "40m", "14", minute: 4),
+                   dx("LU1AA", "20m", "13", minute: 5), dx("DL1ABC", "20m", "14", minute: 6)]   // the last a dupe
+    let cqScore = cqww.score(weekend, myCall: "N0ME", place: { places[$0] })
+    check(cqScore.contacts == 5 && cqScore.dupes == 1 && cqScore.points == 0 + 2 + 3 + 3 + 3,
+          "CQ WW points: 0 for the US, 2 for Canada, 3 each for Germany twice and Argentina (\(cqScore.points))")
+    // 20m: zones 5, 4, 14, 13 and four countries; 40m: zone 14 and Germany.
+    check(cqScore.multipliers == 10 && cqScore.total == 11 * 10 && cqScore.unplaced == 0,
+          "CQ WW multipliers: zones and countries on each band (\(cqScore.multipliers)), score \(cqScore.total)")
+    let unknown = cqww.score(weekend, myCall: "N0ME", place: { _ in nil })
+    check(unknown.unplaced == 5 && unknown.points == 0
+          && cqww.scoreLines(unknown).contains { $0.hasPrefix("5 contacts with no country known yet") },
+          "with no country data, points by place count nothing and the score says why")
+    check(cqww.scoreLines(cqScore).last == "Score 110" && cqww.scoreLines(cqScore).contains("10 multipliers, counted per band"),
+          "CQ WW's score in words: \(cqww.scoreLines(cqScore))")
 } else { check(false, "CQ WW CW's file reads") }
+
+// Points rules: the first that fits wins; a band and a mode can be asked
+// for; an unknown condition is refused, in words.
+let knownFields = Set(LogField.all.map(\.adif))
+if case .success(let wpx) = Contest.parse("name: WPX\nid: CQ-WPX-CW\npoints: dx+40m 6, dx 3, same continent 1\nmultipliers: prefix\n",
+                                          knownFields: knownFields) {
+    var low = QSO(call: "DL1ABC", timeOn: Date()); low["band"] = "40m"; low["mode"] = "CW"
+    var high = low; high["band"] = "20m"
+    let us = Contest.Place(country: "United States", continent: "NA"), de = Contest.Place(country: "Germany", continent: "EU")
+    check(wpx.contactPoints(low, mine: us, theirs: de) == 6 && wpx.contactPoints(high, mine: us, theirs: de) == 3
+          && wpx.contactPoints(high, mine: us, theirs: us) == 1 && wpx.contactPoints(high, mine: nil, theirs: de) == 0,
+          "points: 6 for DX on 40m, 3 on 20m, 1 on your own continent, nothing when a place is unknown")
+    check(wpx.multipliers == ["prefix"] && !wpx.multipliersPerBand, "prefix multipliers, counted once in the contest")
+} else { check(false, "a WPX-style file reads") }
+if case .failure(let error) = Contest.parse("name: X\nid: X\npoints: dx 3, mars 9\n", knownFields: knownFields) {
+    check(error.message.contains("\"mars\""), "an unknown points condition is named: \(error.message)")
+} else { check(false, "an unknown points condition is refused") }
+// The exchange filled in from earlier in the contest: the fields that
+// stay the same, not reports or serials, from the latest contact.
+do {
+    var first = QSO(call: "W1AW/4", timeOn: Date(timeIntervalSince1970: 1_800_000_000))
+    first["name"] = "HIRAM"; first["state"] = "CT"; first.rstReceived = "599"; first["srx"] = "12"
+    var later = first; later.call = "W1AW"; later["state"] = "VA"
+    later.timeOn = first.timeOn.addingTimeInterval(60)
+    check(Contest.earlierExchange(for: "W1AW", exchange: ["rst_rcvd", "srx", "name", "state"], in: [later, first])
+            == ["name": "HIRAM", "state": "VA"]
+          && Contest.earlierExchange(for: "K1ABC", exchange: ["state"], in: [first]).isEmpty,
+          "the exchange from earlier: name and state from the latest contact, W1AW/4 as W1AW; no reports or serials")
+}
+
+// Dupe options: portable the same station, worked again after a time, or
+// with a new exchange (a rover's new grid).
+if case .success(let rover) = Contest.parse("""
+    name: VHF
+    id: TEST-VHF
+    exchange: grid
+    dupes: band
+    dupes portable: same
+    dupes after: 30 minutes
+    dupes new exchange: yes
+    """, knownFields: knownFields) {
+    var earlier = QSO(call: "K1ABC", timeOn: Date(timeIntervalSince1970: 1_800_000_000))
+    earlier["band"] = "2m"; earlier["mode"] = "SSB"; earlier["gridsquare"] = "FN31"
+    let soon = earlier.timeOn.addingTimeInterval(10 * 60), later = earlier.timeOn.addingTimeInterval(31 * 60)
+    check(rover.dupe(of: "K1ABC/R", band: "2m", mode: "SSB", in: [earlier], at: soon, exchange: ["gridsquare": "FN31"]) != nil,
+          "K1ABC/R is K1ABC, in the same grid ten minutes later: a dupe")
+    check(rover.dupe(of: "K1ABC", band: "2m", mode: "SSB", in: [earlier], at: soon, exchange: ["gridsquare": "FN42"]) == nil,
+          "from a new grid: not a dupe")
+    check(rover.dupe(of: "K1ABC", band: "2m", mode: "SSB", in: [earlier], at: later, exchange: ["gridsquare": "FN31"]) == nil,
+          "after 30 minutes: not a dupe")
+    check(Contest.parse(rover.fileText, knownFields: knownFields) == .success(rover), "dupe options written out read back")
+    check(rover.score([earlier, { var q = earlier; q.call = "K1ABC/R"; q["gridsquare"] = "FN42"
+                                  q.timeOn = soon; return q }()]).contacts == 2,
+          "the score counts a rover's new grid as a new contact")
+} else { check(false, "a file with dupe options reads") }
+if case .failure(let error) = Contest.parse("name: X\nid: X\ndupes after: soon\n", knownFields: knownFields) {
+    check(error.message.contains("minutes"), "a bad dupes after is refused in words: \(error.message)")
+} else { check(false, "a bad dupes after is refused") }
+check(["N8BJQ", "WB8BJQ", "3DA0RS", "LY1000X", "DL1ABC/7", "EA8/DL1ABC", "N8BJQ/P", "PA/DL1ABC", "RAEM", "3DA0RS/7"]
+        .map { Contest.wpxPrefix($0) ?? "-" } == ["N8", "WB8", "3DA0", "LY1000", "DL7", "EA8", "N8", "PA0", "RA0", "3DA7"],
+      "WPX prefixes, portable ones included")
+
+// A built-in file left as an earlier version wrote it is brought up to
+// date; one you've edited isn't.
+let upgrade = FileManager.default.temporaryDirectory.appendingPathComponent("contests-upgrade-\(UUID().uuidString)")
+defer { try? FileManager.default.removeItem(at: upgrade) }
+_ = ContestList.load(from: upgrade)
+let cqwwURL = upgrade.appendingPathComponent("CQ WW DX CW.txt")
+let build13 = """
+# CQ World Wide DX Contest, CW: the last full weekend of November, 0000
+# UTC Saturday to 2400 UTC Sunday. Exchange: a signal report and your
+# CQ zone, such as 599 5 for the eastern US (put yours in Exchange sent
+# on the profile; 599 can be RST sent's starting value in Settings >
+# Logging Form). Each station once per band, 160 to 10 metres, no WARC
+# bands. The score isn't counted here: CQ works it out from your log.
+# Submit a Cabrillo log (File > Export…, Cabrillo) at cqww.com, after
+# checking its header against the rules: https://www.cqww.com/rules.htm
+name: CQ WW DX CW
+id: CQ-WW-CW
+exchange: rst sent, rst, zone
+serial: no
+dupes: band
+messages: CQ TEST {MYCALL} {MYCALL} TEST | {CALL} 5NN {SENT} | TU {MYCALL} TEST | {MYCALL} | {CALL} | AGN? | QRZ? | 5NN {SENT}
+
+"""
+try! Data(build13.utf8).write(to: cqwwURL)
+_ = ContestList.load(from: upgrade)
+check((try? String(contentsOf: cqwwURL, encoding: .utf8))?.contains("multipliers per: band") == true,
+      "CQ WW CW's file from build 13, unedited, gets the scoring and category lines")
+try! Data((build13 + "# my own note\n").utf8).write(to: cqwwURL)
+_ = ContestList.load(from: upgrade)
+check((try? String(contentsOf: cqwwURL, encoding: .utf8))?.contains("# my own note") == true,
+      "an edited one is left as it is")
 try! Data("name: Broken\n".utf8).write(to: folder.appendingPathComponent("Broken.txt"))
 try! Data("name: Field Day copy\nid: ARRL-FIELD-DAY\n".utf8).write(to: folder.appendingPathComponent("Copy.txt"))
 try! Data(naqp.fileText.utf8).write(to: folder.appendingPathComponent("NAQP CW.txt"))

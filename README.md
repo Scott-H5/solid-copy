@@ -1261,6 +1261,33 @@ once, band, or band and mode (modes grouped as CW, phone and digital);
 **messages** are the CW messages, split by |; **submit: dupe sheet**
 offers Field Day's dupe sheet in File > Export….
 
+More dupe rules, for the contests that need them:
+
+```
+dupes portable: same               W1AW/P is the same station as W1AW
+dupes after: 30 minutes            a station can be worked again after that
+dupes new exchange: yes            again when the exchange changes (a rover's grid)
+```
+
+**Filling in the exchange.** In a contest log, when you leave Callsign,
+Solid Copy fills empty exchange fields with what the station gave you
+earlier in the contest (on another band, say), and a CQ zone with
+their country's zone when nothing else gave it (not for a country with
+several zones, such as the US). It's said with the lookup ("Filled in:
+CQ zone 14") and shown on the lookup line. What they send is what
+counts: type over it if it's different.
+
+**Cabrillo.** File > Export… makes a Cabrillo log of a contest log. A
+contest file can give its header's category lines, and a contest with
+scoring writes its claimed score too:
+
+```
+category operator: SINGLE-OP       CATEGORY-OPERATOR in the header
+category band: ALL                 and category mode, power, assisted,
+category power: LOW                station, transmitter and overlay
+location: EPA                      and club and operators
+```
+
 ### Scores, and SKCC's events
 
 A contest file can say how it's scored, and then **File > Contests >
@@ -1273,6 +1300,7 @@ Centurion, 5 points. 1 Tribune, 10 points. 2 Senators, 30 points. NX1K:
 ```
 points: 1                          each contact that isn't a dupe
 multipliers: spc                   different values of a field multiply
+multipliers per: band              each band counts its own (default: contest)
 skcc bonus: C 5, T 10, S 15        once per station, by their SKCC letter
 bonus station: KS1KCC 25 per band  or "25 once"; commas for more
 grid bonus: 5                      each different 4-character grid
@@ -1282,6 +1310,24 @@ name bonus: /BD 30                 each station whose name ends /BD
 The score is points times multipliers (just the points without a
 multipliers line), plus the bonuses. A call signing /4 or /P is the
 same station for the bonuses.
+
+Points can also depend on where the station is, its mode or its band,
+as DX contests score:
+
+```
+points: own country 0, same continent+na 2, same continent 1, dx 3
+```
+
+Each entry is conditions joined by +, then its points, and the first
+entry that fits a contact gives its points (so put the narrow ones
+first). The conditions: **dx** (another continent), **same continent**,
+**own country**, a continent (na, sa, eu, af, as, oc: theirs), a mode
+(cw, phone, digital) or a band (40m). A contact no entry fits scores 0.
+Where a station is comes from the country data (cty.dat, fetched when
+it's first needed) and your call on the profile. **multipliers** can
+also be **country** (the DXCC country, from the call) and **prefix**
+(CQ WPX's: N8 for N8BJQ, EA8 for EA8/DL1ABC), with fields such as
+zone.
 
 Solid Copy comes with files for SKCC's regular events: **SKCC Sprint**
 (SKS), **Sprint Europe** (SKSE), **Asia Sprint** (SKSA), **Weekend
@@ -1312,10 +1358,19 @@ the last full weekend of November):
   RST sent's starting value in Settings > Logging Form if you like.
 - Each station counts once per band. The CW messages call CQ, send the
   exchange ("5NN 5") and thank the station.
-- There's no score: CQ WW's points depend on the other station's
-  continent and its multipliers count per band, so CQ works it out from
-  your log. Export a Cabrillo log (File > Export…, Cabrillo) and submit
-  it at cqww.com.
+- It's scored as CQ's rules say: 0 points in your own country, 1 on your
+  own continent (2 between North American stations), 3 on another,
+  times the zones and countries worked on each band. CQ also counts some
+  European countries (WAE) that Solid Copy doesn't, so a European
+  station's claimed score may be a little low; CQ's count is what
+  matters.
+- Export a Cabrillo log (File > Export…, Cabrillo) and submit it at
+  cqww.com. The file's category lines say single operator, all bands,
+  low power (up to 100 watts) and non-assisted: change them in the file
+  if your entry is different.
+- A file of Solid Copy's own that you haven't changed is brought up to
+  date by a newer version (as CQ WW's was, with its scoring); one you've
+  edited is left as it is.
 
 - **File > New Log > New Contest Log…** offers each contest file, and "Other: use
   a profile" for a contest with no file. A contest log comes with a

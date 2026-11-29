@@ -68,3 +68,13 @@ Hamlib. Solid Copy's Read Me and its Help give that link.
 
 With thanks to the Hamlib project and its contributors:
 https://hamlib.github.io/
+
+## Ideas from llog
+
+Some of Solid Copy's contest features were suggested by reading the
+README of llog, a contest logger for the Linux terminal
+(https://github.com/purple-tentacle/llog, 29 November 2026): points by
+where a station is, multipliers per band, Cabrillo category lines from
+the contest file, filling in the exchange from earlier contacts and the
+country's zone, and the extra dupe rules. They're ideas only: llog has
+no licence, so none of its code is used, and Solid Copy's are its own.

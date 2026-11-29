@@ -155,8 +155,16 @@ extension AppDelegate {
             Speaker.announce("No contest file has id \(id). File > Contests > Show Contest Files.")
             return nil
         }
-        return (contest, contest.scoreLines(contest.score(logbook.contacts)))
+        // Points by place need the country data, fetched if it's missing
+        // (the score says when a contact's country isn't known yet).
+        if contest.needsPlaces { Countries.shared.fetchIfNeeded() }
+        return (contest, contest.scoreLines(contest.score(logbook.contacts, myCall: Self.contestCall,
+                                                          place: Contest.place(of:))))
     }
+
+    // Your call in the contest, for points by place: the profile's
+    // station callsign.
+    static var contestCall: String { Settings.currentProfile.station["station_callsign"] ?? "" }
 
     // File > Save Profile as Contest…: the profile in use written as a
     // contest file in the Contests folder, so a contest set up by hand can

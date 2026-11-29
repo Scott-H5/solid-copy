@@ -136,7 +136,10 @@ extension AppDelegate {
                         return
                     }
                     let myCall = Settings.currentProfile.station["station_callsign"] ?? ""
-                    data = Data(Contest.cabrillo(contacts, contest: contest, myCall: myCall).utf8)
+                    // A contest with scoring claims its score in the header.
+                    let claimed = contest.hasScoring
+                        ? contest.score(contacts, myCall: AppDelegate.contestCall, place: Contest.place(of:)).total : nil
+                    data = Data(Contest.cabrillo(contacts, contest: contest, myCall: myCall, claimedScore: claimed).utf8)
                 } else if format == .dupeSheet {
                     // Headed with the contest's name and your call.
                     let name = ContestList.named(logbook.info.contest)?.name ?? logbook.info.name

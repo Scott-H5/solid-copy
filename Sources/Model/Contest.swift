@@ -18,6 +18,12 @@
 //   dupes: band and mode           once, band, or band and mode (modes
 //                                  as contests group them: CW, phone,
 //                                  digital)
+//   dupes portable: same           W1AW/P is the same station as W1AW
+//                                  (default: different, as most rules)
+//   dupes after: 30 minutes        worked again after that long
+//   dupes new exchange: yes        worked again when the exchange
+//                                  changes (a rover's new grid, a mobile's
+//                                  new county)
 //   messages: CQ FD {MYCALL} | ... CW messages F1, F2 ..., split by |
 //   submit: dupe sheet             what File > Export… offers for it:
 //                                  "dupe sheet" (calls by band and mode)
@@ -34,8 +40,22 @@
 //                                  or once; several split by commas
 //   grid bonus: 5                  each different 4-character grid
 //   name bonus: /BD 30             each station whose name ends so, once
+//   points: own country 0, same continent+NA 2, same continent 1, dx 3
+//                                  points by where the station is, its
+//                                  mode or band; the first that fits
+//                                  wins (see PointRule)
+//   multipliers: country, zone     "country" (DXCC, from the call) and
+//                                  "prefix" (CQ WPX's) work too
+//   multipliers per: band          each band its own (default: contest)
 // Score: points times multipliers (or just points, with no multipliers
 // line), plus the bonuses.
+//
+// Cabrillo header lines (File > Export…, Cabrillo), each optional:
+//   category operator: SINGLE-OP   written as CATEGORY-OPERATOR, and so
+//   category band, category mode, category power, category assisted,
+//   category station, category transmitter, category overlay,
+//   location, club, operators      on for the other header lines
+// With scoring, CLAIMED-SCORE is written too.
 // Only name and id are needed; the rest has defaults (exchange: exchange,
 // serial: no, dupes: band and mode, no messages, nothing to submit, 1
 // point a contact, no multipliers or bonuses).
@@ -50,6 +70,7 @@
 // all of this.
 
 import Foundation
+import CryptoKit
 
 struct Contest: Equatable {
     // How often a station may be worked.
@@ -79,6 +100,10 @@ struct Contest: Equatable {
     var exchange: [String] = ["srx_string"]
     var serial = false
     var dupes: DupeRule = .bandAndMode
+    // The dupe options (an idea from llog's, read 29 November 2026).
+    var portableSameStation = false
+    var dupeAfterMinutes = 0          // 0: never worked again
+    var dupeNewExchange = false
     var messages: [String] = []
     var submit: Submit = .none
     // Scoring (see the top of this file).
@@ -88,6 +113,40 @@ struct Contest: Equatable {
     var bonusStations: [BonusStation] = []
     var gridBonus = 0
     var nameBonus: (ending: String, points: Int)?
+    // Points by place, mode or band, in the file's order (empty: `points`
+    // for every contact), and whether multipliers count per band.
+    var pointRules: [PointRule] = []
+    var multipliersPerBand = false
+    // Cabrillo header lines, by their Cabrillo name ("CATEGORY-POWER":
+    // "LOW"), in the file's order.
+    var cabrilloHeader: [(name: String, value: String)] = []
+
+    // One "points:" entry: conditions that must all fit, and its points.
+    // Conditions: "dx" (another continent), "same continent", "own
+    // country", a continent (na, sa, eu, af, as, oc: theirs), a mode
+    // group (cw, phone, digital), or a band (40m).
+    struct PointRule: Equatable {
+        var conditions: [String]
+        var points: Int
+    }
+
+    // Where a station is, for points by place and the country multiplier:
+    // from the app's country data (Countries), handed in so this file
+    // needs none.
+    struct Place: Equatable {
+        var country: String
+        var continent: String
+    }
+
+    // The Cabrillo header lines a contest file may set, by the word used
+    // in the file.
+    static let cabrilloKeys: [(word: String, name: String)] = [
+        ("category operator", "CATEGORY-OPERATOR"), ("category band", "CATEGORY-BAND"),
+        ("category mode", "CATEGORY-MODE"), ("category power", "CATEGORY-POWER"),
+        ("category assisted", "CATEGORY-ASSISTED"), ("category station", "CATEGORY-STATION"),
+        ("category transmitter", "CATEGORY-TRANSMITTER"), ("category overlay", "CATEGORY-OVERLAY"),
+        ("location", "LOCATION"), ("club", "CLUB"), ("operators", "OPERATORS"),
+    ]
 
     struct BonusStation: Equatable {
         var call: String
@@ -99,7 +158,17 @@ struct Contest: Equatable {
     // can say a score is just a count of contacts.
     var hasScoring: Bool {
         !multipliers.isEmpty || !skccBonus.isEmpty || !bonusStations.isEmpty || gridBonus > 0 || nameBonus != nil
+            || !pointRules.isEmpty
     }
+
+    // Whether scoring needs to know where stations are (Place).
+    var needsPlaces: Bool {
+        multipliers.contains("country") || pointRules.contains { rule in
+            rule.conditions.contains { ["dx", "same continent", "own country"].contains($0) || Self.continents.contains($0) }
+        }
+    }
+
+    static let continents: Set<String> = ["na", "sa", "eu", "af", "as", "oc"]
 
     static func == (a: Contest, b: Contest) -> Bool {
         a.id == b.id && a.name == b.name && a.exchange == b.exchange && a.serial == b.serial
@@ -107,6 +176,11 @@ struct Contest: Equatable {
             && a.points == b.points && a.multipliers == b.multipliers && a.skccBonus == b.skccBonus
             && a.bonusStations == b.bonusStations && a.gridBonus == b.gridBonus
             && a.nameBonus?.ending == b.nameBonus?.ending && a.nameBonus?.points == b.nameBonus?.points
+            && a.pointRules == b.pointRules && a.multipliersPerBand == b.multipliersPerBand
+            && a.portableSameStation == b.portableSameStation && a.dupeAfterMinutes == b.dupeAfterMinutes
+            && a.dupeNewExchange == b.dupeNewExchange
+            && a.cabrilloHeader.map(\.name) == b.cabrilloHeader.map(\.name)
+            && a.cabrilloHeader.map(\.value) == b.cabrilloHeader.map(\.value)
     }
 
     // MARK: Reading a file
@@ -157,9 +231,30 @@ struct Contest: Equatable {
         case .success(let list): if !list.isEmpty { contest.exchange = list }
         case .failure(let error): return .failure(error)
         }
-        switch fields("multipliers") {
-        case .success(let list): contest.multipliers = list
-        case .failure(let error): return .failure(error)
+        // Multipliers: fields, plus "country" (the DXCC country, worked out
+        // from the call) and "prefix" (CQ WPX's), which aren't fields.
+        do {
+            let words = (values["multipliers"] ?? "").split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            let special = words.filter { ["country", "prefix", "wpx prefix"].contains($0) }
+            values["multipliers"] = words.filter { !special.contains($0) }.joined(separator: ", ")
+            switch fields("multipliers") {
+            case .success(let list):
+                contest.multipliers = special.map { $0 == "country" ? "country" : "prefix" } + list
+            case .failure(let error): return .failure(error)
+            }
+        }
+        switch values["multipliers per"]?.lowercased() {
+        case nil, "", "contest": break
+        case "band": contest.multipliersPerBand = true
+        case let other?: return .failure(.init("multipliers per is band or contest, not \(other)"))
+        }
+        for (word, name) in cabrilloKeys {
+            // One line of plain text, as Cabrillo wants: capitals, no
+            // colons that would read as another line.
+            guard let value = values[word]?.trimmingCharacters(in: .whitespaces), !value.isEmpty else { continue }
+            guard value.count <= 72 else { return .failure(.init("\(word) is too long (72 letters at most)")) }
+            contest.cabrilloHeader.append((name, value.uppercased()))
         }
         // A whole number of points, 0 to 10,000 (no file needs more).
         func number(_ text: String, _ what: String) -> Result<Int, ContestFileError> {
@@ -169,9 +264,16 @@ struct Contest: Equatable {
             return .success(value)
         }
         if let text = values["points"], !text.isEmpty {
-            switch number(text, "points") {
-            case .success(let value): contest.points = value
-            case .failure(let error): return .failure(error)
+            if Int(text.trimmingCharacters(in: .whitespaces)) != nil {
+                switch number(text, "points") {
+                case .success(let value): contest.points = value
+                case .failure(let error): return .failure(error)
+                }
+            } else {
+                switch pointRules(text) {
+                case .success(let rules): contest.pointRules = rules
+                case .failure(let error): return .failure(error)
+                }
             }
         }
         if let text = values["grid bonus"], !text.isEmpty {
@@ -219,6 +321,24 @@ struct Contest: Equatable {
         case "band": contest.dupes = .band
         case let other?: return .failure(.init("dupes is once, band, or band and mode, not \(other)"))
         }
+        switch values["dupes portable"]?.lowercased() {
+        case nil, "", "different": break
+        case "same": contest.portableSameStation = true
+        case let other?: return .failure(.init("dupes portable is same or different, not \(other)"))
+        }
+        if let text = values["dupes after"]?.lowercased(), !text.isEmpty {
+            let words = text.split(separator: " ")
+            guard let minutes = words.first.flatMap({ Int($0) }), (1...10_000).contains(minutes),
+                  words.count == 1 || (words.count == 2 && ["minute", "minutes"].contains(words[1])) else {
+                return .failure(.init("dupes after is a number of minutes, like 30 minutes, not \(text)"))
+            }
+            contest.dupeAfterMinutes = minutes
+        }
+        switch values["dupes new exchange"]?.lowercased() {
+        case nil, "", "no": break
+        case "yes": contest.dupeNewExchange = true
+        case let other?: return .failure(.init("dupes new exchange is yes or no, not \(other)"))
+        }
         if let messages = values["messages"], !messages.isEmpty {
             contest.messages = Array(messages.split(separator: "|")
                 .map { $0.trimmingCharacters(in: .whitespaces) }.prefix(CWMessages.count))
@@ -231,15 +351,53 @@ struct Contest: Equatable {
         return .success(contest)
     }
 
+    // "own country 0, same continent+NA 2, dx 3": each entry is conditions
+    // joined by "+", then its points.
+    static func pointRules(_ text: String) -> Result<[PointRule], ContestFileError> {
+        var rules: [PointRule] = []
+        for part in text.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }) where !part.isEmpty {
+            var words = part.split(separator: " ").map(String.init)
+            guard words.count >= 2, let value = Int(words.removeLast()), (0...10_000).contains(value) else {
+                return .failure(.init("points entry \"\(part)\" needs conditions and then points, like dx 3"))
+            }
+            let conditions = words.joined(separator: " ").lowercased().split(separator: "+")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            for condition in conditions where !isPointCondition(condition) {
+                return .failure(.init("points condition \"\(condition)\" isn't one Solid Copy knows "
+                    + "(dx, same continent, own country, a continent such as na, cw, phone, digital, or a band such as 40m)"))
+            }
+            rules.append(PointRule(conditions: conditions, points: value))
+        }
+        return .success(rules)
+    }
+
+    static func isPointCondition(_ condition: String) -> Bool {
+        if ["dx", "same continent", "own country", "cw", "phone", "digital"].contains(condition) { return true }
+        if continents.contains(condition) { return true }
+        // A band: a number, then m or cm ("40m", "1.25m", "70cm").
+        let number = condition.hasSuffix("cm") ? condition.dropLast(2) : condition.hasSuffix("m") ? condition.dropLast() : ""
+        return !number.isEmpty && Double(number) != nil
+    }
+
     // The file Solid Copy would write for this contest (Save Profile as
     // Contest…), readable by parse.
     var fileText: String {
         var lines = ["name: \(name)", "id: \(id)", "exchange: \(exchange.joined(separator: ", "))",
                      "serial: \(serial ? "yes" : "no")", "dupes: \(dupes.words)"]
+        if portableSameStation { lines.append("dupes portable: same") }
+        if dupeAfterMinutes > 0 { lines.append("dupes after: \(dupeAfterMinutes) minutes") }
+        if dupeNewExchange { lines.append("dupes new exchange: yes") }
         if !messages.isEmpty { lines.append("messages: " + messages.joined(separator: " | ")) }
         if submit == .dupeSheet { lines.append("submit: dupe sheet") }
-        if points != 1 { lines.append("points: \(points)") }
+        if !pointRules.isEmpty {
+            lines.append("points: " + pointRules.map { $0.conditions.joined(separator: "+") + " \($0.points)" }
+                .joined(separator: ", "))
+        } else if points != 1 { lines.append("points: \(points)") }
         if !multipliers.isEmpty { lines.append("multipliers: " + multipliers.joined(separator: ", ")) }
+        if multipliersPerBand { lines.append("multipliers per: band") }
+        for (name, value) in cabrilloHeader {
+            if let word = Self.cabrilloKeys.first(where: { $0.name == name })?.word { lines.append("\(word): \(value)") }
+        }
         if !skccBonus.isEmpty {
             lines.append("skcc bonus: " + "CTS".compactMap { letter in skccBonus[letter].map { "\(letter) \($0)" } }
                 .joined(separator: ", "))
@@ -259,6 +417,7 @@ struct Contest: Equatable {
     // numbers SKCC's score forms ask for, and the total.
     struct Score: Equatable {
         var contacts = 0              // counted: dupes left out
+        var unplaced = 0              // counted, but their country unknown (no points by place)
         var dupes = 0
         var points = 0
         var multipliers = 0
@@ -273,24 +432,49 @@ struct Contest: Equatable {
         var total = 0
     }
 
-    func score(_ contacts: [QSO]) -> Score {
+    // `myCall` and `place` are for points by place and the country
+    // multiplier (needsPlaces): your own station's place, and each
+    // contact's. Without them, those count nothing.
+    func score(_ contacts: [QSO], myCall: String = "", place: (String) -> Place? = { _ in nil }) -> Score {
         var score = Score()
         var counted: [QSO] = []
         // In time order, so the first contact counts and later ones are
         // the dupes.
         for qso in contacts.sorted(by: { $0.timeOn < $1.timeOn }) {
-            if dupe(of: qso.call, band: qso["band"], mode: qso["mode"], in: counted) != nil {
+            if dupe(of: qso.call, band: qso["band"], mode: qso["mode"], in: counted,
+                    at: qso.timeOn, exchange: exchangeValues(qso)) != nil {
                 score.dupes += 1
             } else {
                 counted.append(qso)
             }
         }
         score.contacts = counted.count
-        score.points = counted.count * points
         func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespaces).uppercased() }
+        let mine = needsPlaces ? place(myCall) : nil
+        if pointRules.isEmpty {
+            score.points = counted.count * points
+        } else {
+            for qso in counted {
+                let theirs = needsPlaces ? place(qso.call) : nil
+                if needsPlaces, theirs == nil || mine == nil { score.unplaced += 1 }
+                score.points += contactPoints(qso, mine: mine, theirs: theirs)
+            }
+        }
         var multiplierValues = Set<String>()
         for qso in counted {
-            for field in multipliers where !clean(qso[field]).isEmpty { multiplierValues.insert(field + " " + clean(qso[field])) }
+            let band = multipliersPerBand ? qso["band"].lowercased() + " " : ""
+            for field in multipliers {
+                let value: String
+                switch field {
+                case "country": value = clean(place(qso.call)?.country ?? qso["country"])
+                case "prefix": value = Self.wpxPrefix(qso.call) ?? ""
+                default:
+                    // Numbers as numbers: zone "05" and "5" are one zone.
+                    let text = clean(qso[field])
+                    value = Int(text).map(String.init) ?? text
+                }
+                if !value.isEmpty { multiplierValues.insert(band + field + " " + value) }
+            }
         }
         score.multipliers = multiplierValues.count
         // C, T and S, once per station.
@@ -326,6 +510,73 @@ struct Contest: Equatable {
         return score
     }
 
+    // One contact's points by the first "points:" entry whose conditions
+    // all fit; 0 if none does. A condition about place doesn't fit when
+    // either station's place is unknown.
+    func contactPoints(_ qso: QSO, mine: Place?, theirs: Place?) -> Int {
+        let group = Self.modeGroup(qso["mode"]).lowercased()
+        let band = qso["band"].lowercased()
+        func fits(_ condition: String) -> Bool {
+            switch condition {
+            case "cw", "phone", "digital": return group == condition
+            case "dx": return mine != nil && theirs != nil && mine!.continent != theirs!.continent
+            case "same continent": return mine != nil && theirs != nil && mine!.continent == theirs!.continent
+            case "own country": return mine != nil && theirs != nil && mine!.country == theirs!.country
+            case let continent where Self.continents.contains(continent):
+                return theirs?.continent.lowercased() == continent
+            default: return band == condition
+            }
+        }
+        return pointRules.first { $0.conditions.allSatisfy(fits) }?.points ?? 0
+    }
+
+    // A call's prefix as CQ WPX counts it: the letters and figures up to
+    // the last figure before the suffix (N8BJQ: N8, 3DA0RS: 3DA0); with a
+    // portable prefix, that one (EA8/DL1ABC: EA8; DL1ABC/7: DL7); a call
+    // with no figure gets 0 after its first two letters (RAEM: RA0).
+    // /P, /M, /QRP and the like are left out. Nil for no call.
+    static func wpxPrefix(_ raw: String) -> String? {
+        let modifiers: Set<String> = ["P", "M", "MM", "AM", "QRP", "QRPP", "A", "R", "LH", "B", "BCN", "J"]
+        var parts = raw.uppercased().trimmingCharacters(in: .whitespaces).split(separator: "/").map(String.init)
+        while parts.count > 1, let last = parts.last, modifiers.contains(last) { parts.removeLast() }
+        guard let base = parts.max(by: { $0.count < $1.count }), !base.isEmpty else { return nil }
+        func own(_ call: String) -> String {
+            let characters = Array(call)
+            // The last figure that has a letter somewhere after it.
+            guard let end = characters.indices.last(where: { index in
+                characters[index].isNumber && characters[(index + 1)...].contains(where: \.isLetter)
+            }) else { return String(characters.prefix(2)) + "0" }
+            return String(characters[...end])
+        }
+        guard parts.count == 2, let other = parts.first(where: { $0 != base }) else { return own(base) }
+        // "DL1ABC/7": the call's prefix with that figure instead.
+        if other.count == 1, other.first!.isNumber {
+            // Its figures at the end give way to the new one (3DA0RS/7: 3DA7).
+            return String(own(base).reversed().drop(while: \.isNumber).reversed()) + other
+        }
+        // "EA8/DL1ABC": that prefix (with 0 if it has no figure: "PA/" is PA0).
+        return other.contains(where: \.isNumber) ? other : other + "0"
+    }
+
+    // What a station gave you earlier in this contest (on another band,
+    // say), for the exchange fields that stay the same from contact to
+    // contact: not the reports or a serial. From the latest contact with
+    // the same station (W1AW/4 is W1AW). An idea from llog's exchange
+    // pre-fill (github.com/purple-tentacle/llog, read 29 November 2026).
+    static func earlierExchange(for call: String, exchange: [String], in contacts: [QSO]) -> [String: String] {
+        let station = baseCall(call)
+        let fixed = exchange.filter { !["rst_sent", "rst_rcvd", "srx", "stx"].contains($0) }
+        guard !fixed.isEmpty,
+              let earlier = contacts.filter({ baseCall($0.call) == station }).max(by: { $0.timeOn < $1.timeOn })
+        else { return [:] }
+        var values: [String: String] = [:]
+        for field in fixed {
+            let value = earlier[field].trimmingCharacters(in: .whitespaces)
+            if !value.isEmpty { values[field] = value }
+        }
+        return values
+    }
+
     // The station behind a call, for bonuses counted once per station:
     // NX1K/4 and W1/NX1K are NX1K (the longest part).
     static func baseCall(_ call: String) -> String {
@@ -348,8 +599,14 @@ struct Contest: Equatable {
         func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
         var lines = [count(score.contacts, "contact", "contacts")
                      + (score.dupes > 0 ? " (\(count(score.dupes, "dupe", "dupes")) not counted)" : "")]
-        if points != 1 { lines.append("\(score.points) contact points") }
-        if !multipliers.isEmpty { lines.append(count(score.multipliers, "multiplier", "multipliers")) }
+        if score.unplaced > 0 {
+            lines.append(count(score.unplaced, "contact", "contacts")
+                + " with no country known yet, so no points by place (the country data downloads when it's needed)")
+        }
+        if points != 1 || !pointRules.isEmpty { lines.append("\(score.points) contact points") }
+        if !multipliers.isEmpty {
+            lines.append(count(score.multipliers, "multiplier", "multipliers") + (multipliersPerBand ? ", counted per band" : ""))
+        }
         let names: [Character: (String, String)] = ["C": ("Centurion", "Centurions"), "T": ("Tribune", "Tribunes"),
                                                     "S": ("Senator", "Senators")]
         for letter in "CTS" where skccBonus[letter] != nil {
@@ -381,12 +638,29 @@ struct Contest: Equatable {
         return "Digital"
     }
 
-    // The contact in `contacts` (newest first) that makes `call` on this
-    // band and mode a dupe under this contest's rule, if any.
-    func dupe(of call: String, band: String, mode: String, in contacts: [QSO]) -> QSO? {
+    // The exchange fields that say where a station is or who it is, for
+    // "dupes new exchange": the exchange less reports and serials.
+    func exchangeValues(_ qso: QSO) -> [String: String] {
+        var values: [String: String] = [:]
+        for field in exchange where !["rst_sent", "rst_rcvd", "srx", "stx"].contains(field) {
+            values[field] = qso[field].trimmingCharacters(in: .whitespaces).uppercased()
+        }
+        return values
+    }
+
+    // The contact in `contacts` (newest last) that makes `call` on this
+    // band and mode a dupe under this contest's rule, if any. `at` and
+    // `exchange` are the new contact's time and exchange (exchangeValues),
+    // for "dupes after" and "dupes new exchange".
+    func dupe(of call: String, band: String, mode: String, in contacts: [QSO],
+              at time: Date = Date(), exchange: [String: String] = [:]) -> QSO? {
         let group = Self.modeGroup(mode)
+        let station = portableSameStation ? Self.baseCall(call) : call
         return contacts.last { qso in
-            guard qso.call == call else { return false }
+            guard (portableSameStation ? Self.baseCall(qso.call) : qso.call) == station else { return false }
+            if dupeAfterMinutes > 0, time.timeIntervalSince(qso.timeOn) >= Double(dupeAfterMinutes) * 60 { return false }
+            // A new exchange (one given, and different) makes it a new contact.
+            if dupeNewExchange, !exchange.values.allSatisfy(\.isEmpty), exchangeValues(qso) != exchange { return false }
             switch dupes {
             case .once: return true
             case .band: return qso["band"].caseInsensitiveCompare(band) == .orderedSame
@@ -452,7 +726,9 @@ struct Contest: Equatable {
     // come from the contest file; check them against the contest's own
     // rules before you submit, since each contest words its layout a little
     // differently.
-    static func cabrillo(_ contacts: [QSO], contest: Contest, myCall: String) -> String {
+    // `claimedScore`: the total, written as CLAIMED-SCORE (for a contest
+    // with scoring).
+    static func cabrillo(_ contacts: [QSO], contest: Contest, myCall: String, claimedScore: Int? = nil) -> String {
         func token(_ value: String) -> String {
             let trimmed = value.trimmingCharacters(in: .whitespaces)
             return trimmed.isEmpty ? "-" : trimmed
@@ -466,6 +742,8 @@ struct Contest: Equatable {
         }
         var text = "START-OF-LOG: 3.0\nCREATED-BY: Solid Copy\nCONTEST: \(contest.id)\n"
         text += "CALLSIGN: \(token(myCall))\n"
+        for (name, value) in contest.cabrilloHeader { text += "\(name): \(value)\n" }
+        if let claimedScore { text += "CLAIMED-SCORE: \(claimedScore)\n" }
         for qso in contacts.sorted(by: { $0.timeOn < $1.timeOn }) {
             // Sent: the serial (if the contest has one), then your exchange.
             let sent = (contest.serial ? [qso["stx"]] : []) + [qso["stx_string"]]
@@ -506,28 +784,53 @@ struct Contest: Equatable {
 
     // CQ World Wide DX Contest, CW (the author, 28 November 2026). The
     // exchange is a report and your CQ zone; each station counts once per
-    // band. Its scoring isn't in the file: points depend on the other
-    // station's continent and country, and multipliers (zones and
-    // countries) count per band, which the file's scoring can't say, and
-    // a wrong total is worse than none. CQ works the score out from the
-    // Cabrillo log.
+    // band. Scored as CQ's rules say (cqww.com/rules.htm, read 29 November
+    // 2026): 0 points in your own country, 1 on your own continent (2
+    // between North American stations), 3 on another; zones and countries
+    // are multipliers on each band. CQ counts WAE countries (in Europe)
+    // as well as DXCC ones, and Solid Copy only DXCC, so a European
+    // station's claimed score can be a little lower than CQ's.
     static let cqwwCWFile = """
     # CQ World Wide DX Contest, CW: the last full weekend of November, 0000
     # UTC Saturday to 2400 UTC Sunday. Exchange: a signal report and your
     # CQ zone, such as 599 5 for the eastern US (put yours in Exchange sent
     # on the profile; 599 can be RST sent's starting value in Settings >
     # Logging Form). Each station once per band, 160 to 10 metres, no WARC
-    # bands. The score isn't counted here: CQ works it out from your log.
-    # Submit a Cabrillo log (File > Export…, Cabrillo) at cqww.com, after
-    # checking its header against the rules: https://www.cqww.com/rules.htm
+    # bands.
+    # Score: 0 points in your own country, 1 on your own continent (2
+    # between North American stations), 3 on another continent, times the
+    # zones and countries worked on each band. CQ counts some European
+    # countries (WAE) that Solid Copy doesn't, so in Europe the claimed
+    # score may be a little low; CQ's own count is what matters.
+    # Submit a Cabrillo log (File > Export…, Cabrillo) at cqww.com. Check
+    # the category lines below against your entry first (power: HIGH, LOW
+    # up to 100 watts, or QRP up to 5; assisted if you used spots), and
+    # the rules: https://www.cqww.com/rules.htm
     name: CQ WW DX CW
     id: CQ-WW-CW
     exchange: rst sent, rst, zone
     serial: no
     dupes: band
     messages: CQ TEST {MYCALL} {MYCALL} TEST | {CALL} 5NN {SENT} | TU {MYCALL} TEST | {MYCALL} | {CALL} | AGN? | QRZ? | 5NN {SENT}
+    points: own country 0, same continent+na 2, same continent 1, dx 3
+    multipliers: zone, country
+    multipliers per: band
+    category operator: SINGLE-OP
+    category band: ALL
+    category mode: CW
+    category power: LOW
+    category assisted: NON-ASSISTED
+    category transmitter: ONE
 
     """
+
+    // Earlier versions of the files above, by the SHA-256 of their text:
+    // one found unchanged in your Contests folder is brought up to date
+    // (one you've edited is left alone).
+    static let earlierVersions: [String: Set<String>] = [
+        // Build 13 (28 November 2026), before scoring and the category lines.
+        "CQ WW DX CW.txt": ["a9668c359aaa3c23145f6eb65cd7469460502f5fd9865f0208eb54cfab20d534"],
+    ]
 
     // SKCC's regular events (rules read 22 November 2026 at
     // skccgroup.com/operating_activities). They're straight key events (a
@@ -677,9 +980,32 @@ struct Contest: Equatable {
     bonus station: KS1KCC 25 per band   (or: 25 once); commas for more
     grid bonus: 5                 each different 4-character grid
     name bonus: /BD 30            each station whose name ends /BD
+    multipliers per: band         each band counts its own
 
     Score is points times multipliers (just points without a
     multipliers line), plus the bonuses.
+
+    Points by where the station is, its mode or band, as DX contests
+    score (the first entry that fits wins, so narrow ones go first):
+
+    points: own country 0, same continent+na 2, same continent 1, dx 3
+
+    Conditions: dx (another continent), same continent, own country, a
+    continent (na sa eu af as oc: theirs), cw, phone, digital, or a band
+    (40m). Multipliers can also be country (DXCC, from the call) and
+    prefix (CQ WPX's).
+
+    More dupe rules:
+
+    dupes portable: same          W1AW/P is the same station as W1AW
+    dupes after: 30 minutes       worked again after that long
+    dupes new exchange: yes       worked again with a new exchange
+
+    Cabrillo header lines (File > Export…, Cabrillo), each optional:
+
+    category operator: SINGLE-OP  and category band, mode, power,
+    category power: LOW           assisted, station, transmitter, overlay
+    location: EPA                 and club, operators
 
     Exchange words: exchange, name, state, province, spc, county, rst,
     rst sent, zone, itu zone, grid, park, summit, skcc, fists, cwops, licw,
@@ -755,13 +1081,26 @@ enum ContestList {
         if let data = try? Data(contentsOf: listURL), data.count < 64_000, let text = String(data: data, encoding: .utf8) {
             written = Set(text.components(separatedBy: .newlines).filter { !$0.isEmpty })
         }
+        // A file of ours left exactly as an earlier version wrote it gets
+        // this version's text (a better score, say); an edited one stays.
+        for file in Contest.startingFiles where written.contains(file.file) {
+            let url = folder.appendingPathComponent(file.file)
+            guard let earlier = Contest.earlierVersions[file.file], let data = try? Data(contentsOf: url),
+                  data.count < 64_000, earlier.contains(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined())
+            else { continue }
+            try? Data(file.text.utf8).write(to: url)
+        }
+        // The README is Solid Copy's: it's brought up to date whenever it
+        // differs from this version's.
+        let readmeURL = folder.appendingPathComponent("README.txt")
+        if (try? Data(contentsOf: readmeURL)) != Data(Contest.readme.utf8) {
+            try? Data(Contest.readme.utf8).write(to: readmeURL)
+        }
         let new = Contest.startingFiles.filter { !written.contains($0.file) }
         guard !new.isEmpty else { return }
         for file in new where !files.fileExists(atPath: folder.appendingPathComponent(file.file).path) {
             try? Data(file.text.utf8).write(to: folder.appendingPathComponent(file.file))
         }
-        // The README is Solid Copy's: it's brought up to date with the files.
-        try? Data(Contest.readme.utf8).write(to: folder.appendingPathComponent("README.txt"))
         written.formUnion(new.map(\.file))
         try? Data((written.sorted().joined(separator: "\n") + "\n").utf8).write(to: listURL)
     }

@@ -269,7 +269,20 @@ Scoring: the file's scoring lines (`points`, `multipliers`, `skccBonus`,
 `bonusStations`, `gridBonus`, `nameBonus`) are added up by
 `Contest.score`, which walks the log in time order so the first contact
 counts and later ones are dupes by the contest's own rule. Bonuses
-counted once per station use `baseCall` (NX1K/4 is NX1K). `scoreLines`
+counted once per station use `baseCall` (NX1K/4 is NX1K). Points by
+place (`pointRules`, `contactPoints`: the first entry that fits) need
+where each station is: `Contest.Place`, handed in by the caller from the
+country data (`Contest.place(of:)`, in Countries.swift), so Contest.swift
+stays free of it and the checks can make places up. Multipliers can be
+`country` or `prefix` (`wpxPrefix`), and per band
+(`multipliersPerBand`). The dupe options (`portableSameStation`,
+`dupeAfterMinutes`, `dupeNewExchange`, with `exchangeValues`) are in
+`dupe`. `earlierExchange` gives the exchange a station sent earlier, which
+the form fills in (`fillExchange`, said with the lookup), and
+`cabrilloHeader` holds the file's category lines for `cabrillo`, with
+the claimed score. `earlierVersions` lists the SHA-256 of built-in files
+as older versions wrote them, so an unedited one is brought up to date.
+`scoreLines`
 puts it in words, in the order SKCC's forms ask; Logs.swift shows it
 (Contest Score…) or says it (Say Contest Score). `Contest.startingFiles`
 is Field Day plus SKCC's events; `ContestList.addStartingFiles` writes
