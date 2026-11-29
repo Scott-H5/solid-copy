@@ -250,6 +250,10 @@ enum MainMenu {
                      keyEquivalent: "").target = appDelegate
         menu.addItem(withTitle: "Upload to eQSL", action: #selector(AppDelegate.uploadAllToEQSL(_:)),
                      keyEquivalent: "").target = appDelegate
+        // Whether the open log's contacts upload by themselves (ticked),
+        // as Settings > Uploads says (LogInfo.autoUpload). No shortcut.
+        menu.addItem(withTitle: "Upload This Log Automatically", action: #selector(AppDelegate.toggleLogAutoUpload(_:)),
+                     keyEquivalent: "").target = appDelegate
         // The last upload or sync message, to read again or copy: an
         // automatic upload's is only spoken. No shortcut yet.
         menu.addItem(withTitle: "Show Last Upload Message", action: #selector(AppDelegate.showLastUploadMessage(_:)),

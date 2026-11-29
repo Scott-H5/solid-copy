@@ -35,6 +35,16 @@ struct LogInfo: Codable, Equatable {
     // For a contest log (File > New Contest Log…): the contest's ADIF ID
     // ("ARRL-FIELD-DAY"; Contest.swift). Nil for any other log.
     var contest: String?
+    // Whether its contacts go up by themselves, as Settings > Uploads
+    // says (AutoUploader), or only when you upload or sync by hand: chosen
+    // when the log is made, changed with QSL > Upload This Log
+    // Automatically, so a log for trying things needn't be remembered and
+    // turned off (the author, 29 November 2026). Nil for logs made before
+    // then: they upload automatically, as they always did.
+    var autoUpload: Bool?
+
+    // A test log never uploads, whatever this says.
+    var uploadsAutomatically: Bool { !isTest && (autoUpload ?? true) }
 
     // The main log's ID never changes, so it can always be found.
     static let mainID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
@@ -74,7 +84,8 @@ enum LogList {
     // Adds a log to the list (its file is made when it's first opened).
     // An empty name gets one; a name already used gets " 2", " 3" ...
     @discardableResult
-    static func add(name: String, isTest: Bool, contest: String? = nil, now: Date = Date()) -> LogInfo {
+    static func add(name: String, isTest: Bool, contest: String? = nil, autoUpload: Bool = true,
+                    now: Date = Date()) -> LogInfo {
         var base = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         if base.isEmpty { base = isTest ? "Test log" : "New log" }
         let taken = Set(all.map { $0.name.lowercased() })
@@ -83,7 +94,8 @@ enum LogList {
             unique = "\(base) \(number)"
             number += 1
         }
-        let log = LogInfo(id: UUID(), name: unique, isTest: isTest, created: now, contest: contest)
+        let log = LogInfo(id: UUID(), name: unique, isTest: isTest, created: now, contest: contest,
+                          autoUpload: autoUpload)
         save(all + [log])
         return log
     }
@@ -94,6 +106,20 @@ enum LogList {
         guard let index = logs.firstIndex(where: { $0.id == logID }), logs[index].profileID != profileID else { return }
         logs[index].profileID = profileID
         save(logs)
+    }
+
+    // Whether a log's contacts upload by themselves (LogInfo.autoUpload).
+    static func setAutoUpload(_ on: Bool, for logID: UUID) {
+        var logs = all
+        guard let index = logs.firstIndex(where: { $0.id == logID }) else { return }
+        logs[index].autoUpload = on
+        save(logs)
+    }
+
+    // The saved choice, looked up each time, so a change from the menu
+    // counts at once. A log not in the list (gone meanwhile) doesn't upload.
+    static func uploadsAutomatically(_ logID: UUID) -> Bool {
+        all.first { $0.id == logID }?.uploadsAutomatically ?? false
     }
 
     // Takes a log off the list (its folder is dealt with by the caller).

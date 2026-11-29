@@ -1203,6 +1203,13 @@ the warning sound. Without internet, the contacts wait and go with the
 next contact, or ten minutes later. Quitting while contacts wait is
 fine: they go half a minute after you next open Solid Copy.
 
+Each log can also say no. **New Log…** and **New Contest Log…** have a
+checkbox, **Upload its contacts automatically**, on to begin with: turn
+it off for a log you're trying things in, and nothing in it goes up
+unless you send it with Sync or Upload. **QSL > Upload This Log
+Automatically** (ticked when it's on) changes it for the open log at any
+time. A test log never uploads, so it's always off there.
+
 ## CW through a WinKeyer
 
 Solid Copy can send CW through a K1EL WinKeyer (tested with a WinKeyer
@@ -1409,8 +1416,9 @@ Contact and Close Window.
 Solid Copy starts with one log, the **main log**. You can make more:
 
 - **File > New Log > New Log…** (Command-N): a log of its own, for a special event or a
-  contest kept apart from everyday contacts. It uploads like the main
-  log.
+  contest kept apart from everyday contacts. Uploading by hand works as
+  in the main log; its checkbox says whether its contacts also upload
+  automatically (see [Automatic uploads](#automatic-uploads)).
 - **File > New Log > New Contest Log…**: a log for one contest (ARRL Field Day
   or one of SKCC's events, or one of your own files), with that contest's profile: its form and CW messages. If you
   have no profile for it yet, one is made from the contest's template.

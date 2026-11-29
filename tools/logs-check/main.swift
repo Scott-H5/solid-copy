@@ -48,6 +48,20 @@ let fdLog = LogList.add(name: "Field Day 2027 test", isTest: false, contest: "AR
 check(LogList.all.first { $0.id == fdLog.id }?.contest == "ARRL-FIELD-DAY" && contest.contest == nil,
       "a contest log remembers its contest; other logs have none")
 
+// MARK: Each log says whether it uploads by itself
+let quiet = LogList.add(name: "Trying things", isTest: false, autoUpload: false)
+check(!LogList.uploadsAutomatically(quiet.id) && LogList.uploadsAutomatically(fdLog.id)
+      && LogList.uploadsAutomatically(LogInfo.mainID) && !LogList.uploadsAutomatically(UUID()),
+      "a log made without automatic uploads keeps that; others upload as before; one gone doesn't")
+LogList.setAutoUpload(true, for: quiet.id)
+check(LogList.uploadsAutomatically(quiet.id), "turned on again from the menu")
+check(!LogInfo(id: UUID(), name: "T", isTest: true, created: Date(), autoUpload: true).uploadsAutomatically,
+      "a test log never uploads, whatever it says")
+// A log saved before there was a choice has none, and uploads, as it did.
+let older = #"{"id":"\#(UUID().uuidString)","name":"Old","isTest":false,"created":0}"#
+check((try? JSONDecoder().decode(LogInfo.self, from: Data(older.utf8)))?.uploadsAutomatically == true,
+      "a log saved before 29 November 2026 still uploads automatically")
+
 // MARK: Each log remembers its profile
 let fieldDayProfile = UUID()
 let fd = LogList.add(name: "Field Day 2027", isTest: false)

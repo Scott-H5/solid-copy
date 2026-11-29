@@ -325,6 +325,21 @@ check(auto.waitingCount(.qrzLogbook) == 2 && auto.waitingCount(.lotw) == 0, "onl
 await auto.run(.qrzLogbook)
 check(uploaded == [["K1DDD", "K1EEE"]] && told.isEmpty, "a run goes together, silently when it works")
 
+// A log set not to upload by itself (made that way, or QSL > Upload This
+// Log Automatically turned off): nothing waits, and anything already
+// waiting when it's turned off stays behind.
+LogList.setAutoUpload(false, for: logbook.info.id)
+auto.logged(d.id)
+check(auto.waitingCount(.qrzLogbook) == 0, "a log with automatic uploads off: nothing waits")
+LogList.setAutoUpload(true, for: logbook.info.id)
+auto.logged(d.id)
+LogList.setAutoUpload(false, for: logbook.info.id)
+uploaded = []
+await auto.run(.qrzLogbook)
+check(uploaded.isEmpty && auto.waitingCount(.qrzLogbook) == 0, "turned off for the log meanwhile: nothing sent")
+LogList.setAutoUpload(true, for: logbook.info.id)
+try! logbook.change([d.id]) { $0["qrzcom_qso_upload_status"] = "" }
+
 // Offline: kept, and said once however often it happens.
 nextReport = UploadReport(text: "QRZ Logbook: couldn't reach QRZ.", ok: false, tryAgain: true)
 auto.logged(d.id)

@@ -3,7 +3,9 @@
 // Sends new contacts to LoTW, QRZ Logbook, Club Log and eQSL by themselves, if you chose
 // that in Settings > Uploads (AutoUpload in Upload.swift): soon after each
 // contact, or five minutes after the last one. By hand is the default:
-// nothing is sent unless you turn it on.
+// nothing is sent unless you turn it on. Each log can also say no
+// (LogInfo.autoUpload: chosen in New Log, or QSL > Upload This Log
+// Automatically), and a test log never uploads.
 //
 // Only contacts logged on the form while Solid Copy is open are sent this
 // way, never your older ones (an import of thousands shouldn't go up
@@ -106,8 +108,9 @@ final class AutoUploader {
 
     // A contact was just logged on the form.
     func logged(_ id: UUID) {
-        // A test log's contacts never wait to go anywhere.
-        guard logbook?.isTest != true else { return }
+        // A test log's contacts, or a log set not to upload by itself
+        // (LogInfo.autoUpload), never wait to go anywhere.
+        guard let logbook, LogList.uploadsAutomatically(logbook.info.id) else { return }
         for service in UploadService.allCases {
             let when = Settings.autoUpload(service)
             guard when != .byHand else { continue }
@@ -133,7 +136,8 @@ final class AutoUploader {
     // Uploads what's waiting for a service now (also for the checks).
     func run(_ service: UploadService) async {
         guard let logbook, let ids = waiting[service], !ids.isEmpty else { return }
-        guard !logbook.isTest else { waiting[service] = nil; return }
+        // A test log, or this log's automatic uploads turned off meanwhile.
+        guard LogList.uploadsAutomatically(logbook.info.id) else { waiting[service] = nil; return }
         // Turned off meanwhile: nothing goes.
         guard Settings.autoUpload(service) != .byHand else { waiting[service] = nil; return }
         // A sync or upload by hand is running: try again in a minute.

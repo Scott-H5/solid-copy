@@ -49,7 +49,8 @@ extension AppDelegate {
     @objc func newLog(_ sender: Any?) {
         askForName(title: "New Log",
                    explanation: "A log of its own, for a special event, a contest kept apart from everyday "
-                       + "contacts, and so on. It uploads like your main log.",
+                       + "contacts, and so on. Uploading by hand works as in your main log; whether its contacts also "
+                       + "upload by themselves is the checkbox below.",
                    suggestion: "", isTest: false)
     }
 
@@ -77,13 +78,15 @@ extension AppDelegate {
         if !loaded.problems.isEmpty {
             alert.informativeText += " Some contest files couldn't be used: " + loaded.problems.joined(separator: " ")
         }
-        let stack = NSStackView(views: [field, menu])
+        let uploads = Self.autoUploadBox()
+        let stack = NSStackView(views: [field, menu, uploads])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.frame = NSRect(x: 0, y: 0, width: 300, height: 56)
+        stack.frame = NSRect(x: 0, y: 0, width: 300, height: 84)
         field.widthAnchor.constraint(equalToConstant: 280).isActive = true
         field.nextKeyView = menu
-        menu.nextKeyView = field
+        menu.nextKeyView = uploads
+        uploads.nextKeyView = field
         alert.accessoryView = stack
         alert.addButton(withTitle: "Create")
         alert.addButton(withTitle: "Cancel")
@@ -95,7 +98,8 @@ extension AppDelegate {
             let log: LogInfo
             if loaded.contests.indices.contains(index) {
                 let contest = loaded.contests[index]
-                log = LogList.add(name: name.isEmpty ? contest.name : name, isTest: false, contest: contest.id)
+                log = LogList.add(name: name.isEmpty ? contest.name : name, isTest: false, contest: contest.id,
+                                  autoUpload: uploads.state == .on)
                 LogList.setProfile(Settings.profile(for: contest), for: log.id)
             } else if profiles.indices.contains(index - loaded.contests.count) {
                 // A contest with no file: the profile's Contest field says
@@ -104,7 +108,7 @@ extension AppDelegate {
                 let id = profile.formFields.first { $0.adif == "contest_id" }?.startingValue
                     .trimmingCharacters(in: .whitespaces).uppercased() ?? ""
                 log = LogList.add(name: name.isEmpty ? profile.name : name, isTest: false,
-                                  contest: id.isEmpty ? "CONTEST" : id)
+                                  contest: id.isEmpty ? "CONTEST" : id, autoUpload: uploads.state == .on)
                 LogList.setProfile(profile.id, for: log.id)
             } else { return }
             self?.fillLogMenu()
@@ -215,14 +219,27 @@ extension AppDelegate {
         let field = NSTextField(string: suggestion)
         field.placeholderString = "Name"
         field.setAccessibilityLabel("Name")
-        field.frame = NSRect(x: 0, y: 0, width: 280, height: 24)
-        alert.accessoryView = field
+        // A test log never uploads, so it has no choice to make.
+        let uploads = isTest ? nil : Self.autoUploadBox()
+        if let uploads {
+            let stack = NSStackView(views: [field, uploads])
+            stack.orientation = .vertical
+            stack.alignment = .leading
+            stack.frame = NSRect(x: 0, y: 0, width: 300, height: 52)
+            field.widthAnchor.constraint(equalToConstant: 280).isActive = true
+            field.nextKeyView = uploads
+            uploads.nextKeyView = field
+            alert.accessoryView = stack
+        } else {
+            field.frame = NSRect(x: 0, y: 0, width: 280, height: 24)
+            alert.accessoryView = field
+        }
         alert.addButton(withTitle: "Create")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
-            let log = LogList.add(name: field.stringValue, isTest: isTest)
+            let log = LogList.add(name: field.stringValue, isTest: isTest, autoUpload: uploads?.state != .off)
             self?.fillLogMenu()
             // The sheet is still attached while this runs, and switching
             // refuses while a sheet is open; so switch a moment later,
@@ -230,6 +247,28 @@ extension AppDelegate {
             // were made but never opened.)
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.switchTo(log) } }
         }
+    }
+
+    // The new log's "upload by itself" checkbox (LogInfo.autoUpload), on
+    // to begin with, as logs always did. Turn it off for a log you're
+    // trying things in, and nothing in it goes up unless you send it.
+    private static func autoUploadBox() -> NSButton {
+        let box = NSButton(checkboxWithTitle: "Upload its contacts automatically (as Settings > Uploads says)",
+                           target: nil, action: nil)
+        box.state = .on
+        return box
+    }
+
+    // QSL > Upload This Log Automatically: the open log's choice, on or
+    // off. A test log never uploads, so the item is off and can't be
+    // chosen for one (validateMenuItem).
+    @objc func toggleLogAutoUpload(_ sender: Any?) {
+        guard let info = logbook?.info, !info.isTest else { return }
+        let on = !LogList.uploadsAutomatically(info.id)
+        LogList.setAutoUpload(on, for: info.id)
+        Speaker.announce(on
+            ? "\(info.title): its contacts upload automatically, as Settings, Uploads says."
+            : "\(info.title): its contacts don't upload by themselves. QSL, Sync or Upload sends them.")
     }
 
     @objc func chooseLog(_ sender: NSMenuItem) {
@@ -334,6 +373,11 @@ extension AppDelegate {
 // item of the app delegate's is always on.
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        item.action == #selector(deleteLog(_:)) ? logbook?.info.isMain == false : true
+        if item.action == #selector(toggleLogAutoUpload(_:)) {
+            guard let info = logbook?.info, !info.isTest else { item.state = .off; return false }
+            item.state = LogList.uploadsAutomatically(info.id) ? .on : .off
+            return true
+        }
+        return item.action == #selector(deleteLog(_:)) ? logbook?.info.isMain == false : true
     }
 }

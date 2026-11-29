@@ -293,7 +293,10 @@ Field Day).
 ## Separate logs and test logs
 
 `LogInfo` (LogList.swift) is one log: an ID, a name, and whether it's a
-test log, fixed when it's made. `Logbook.open(info)` opens or makes its
+test log, fixed when it's made. Its `autoUpload` says whether its
+contacts go up by themselves (nil for logs made before the choice, which
+do); `AutoUploader` asks `LogList.uploadsAutomatically` each time, so
+QSL > Upload This Log Automatically counts at once. `Logbook.open(info)` opens or makes its
 file, backs it up, and remembers the info, so `logbook.isTest` is always
 at hand. Every upload path checks it before doing anything:
 `OneByOneUpload.upload` (QRZ Logbook, Club Log and eQSL), LoTW's private `upload` (which Sync, the
