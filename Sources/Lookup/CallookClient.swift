@@ -12,6 +12,9 @@
 // "status" is "INVALID" for calls it doesn't know.
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 enum CallookClient {
 

@@ -30,6 +30,9 @@
 // or the current profile's if the contact has none.
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 @MainActor
 enum ClubLogUpload {

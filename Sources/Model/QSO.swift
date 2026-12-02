@@ -16,7 +16,7 @@
 import Foundation
 
 // Equatable lets the app tell whether an edit changed anything.
-struct QSO: Equatable {
+public struct QSO: Equatable {
     // A unique identity for this contact, so it can be found again (for
     // example, to undo a delete) even if two contacts look the same.
     // Saved in the log, but not part of ADIF.
@@ -29,7 +29,7 @@ struct QSO: Equatable {
     // All other fields, by lower-case ADIF name. Empty fields are left out.
     private(set) var fields: [String: String] = [:]
 
-    init(id: UUID = UUID(), call: String, timeOn: Date,
+    public init(id: UUID = UUID(), call: String, timeOn: Date,
          rstSent: String = "", rstReceived: String = "", comment: String = "",
          notes: String = "", fields: [String: String] = [:]) {
         self.id = id

@@ -103,6 +103,7 @@ final class SpotsWindowController: NSWindowController, NSWindowDelegate, NSTable
         logbook.observe { [weak self] in self?.pacer.changed() }
         // For the needed sound as DX spots come in (Spots.swift).
         SpotList.shared.log = { [weak self] in self?.logbook.contacts ?? [] }
+        SpotList.shared.chime = { Alert.needed.play() }
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }

@@ -27,11 +27,11 @@
 // meters: CW only). "all" means every class. An activity is a frequency
 // where something usually happens; it gives no privileges.
 //
-// Foundation (and CryptoKit, for the files' SHA-256) only, so
+// Foundation (SHA-256 from SHA256.swift) only, so
 // tools/check-bandplan.sh can check all of it.
 
 import Foundation
-import CryptoKit
+
 
 struct BandPlan: Equatable {
     enum Mode: String, CaseIterable, Equatable {
@@ -345,7 +345,7 @@ enum BandPlanList {
     nonisolated(unsafe) static var earlierVersionsForChecks: [String: String]?
 
     static func sha256(_ text: String) -> String {
-        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+        SHA256.hex(Data(text.utf8))
     }
 
     static func load(from folder: URL) -> Loaded {

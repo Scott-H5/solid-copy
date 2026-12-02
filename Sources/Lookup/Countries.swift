@@ -24,6 +24,9 @@
 // DXCC country they're in.
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 struct Country: Equatable, Hashable {
     var name: String

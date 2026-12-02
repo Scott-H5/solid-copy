@@ -4,6 +4,9 @@
 // names and values, whichever service it came from.
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 struct LookupError: Error, LocalizedError {
     let message: String

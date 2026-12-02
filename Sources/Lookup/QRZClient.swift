@@ -20,6 +20,12 @@
 // as QRZ asks, and sends nothing about you beyond your login.
 
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML   // Linux: XMLParser lives here
+#endif
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 @MainActor
 final class QRZClient {

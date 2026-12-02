@@ -78,3 +78,17 @@ where a station is, multipliers per band, Cabrillo category lines from
 the contest file, filling in the exchange from earlier contacts and the
 country's zone, and the extra dupe rules. They're ideas only: llog has
 no licence, so none of its code is used, and Solid Copy's are its own.
+
+## SwiftGtk (Linux app only, not in the Mac app)
+
+The Linux version's windows use SwiftGtk, a Swift binding for GTK 4.
+
+- Source: https://github.com/rhx/SwiftGtk (branch gtk4)
+- Licence: BSD-2-Clause. Copyright (c) 2016-2022 Rene Hexel. The licence
+  asks that its copyright notice and conditions stay with any copy of the
+  source, and with binaries too. The Linux app must ship that licence text
+  with it when it's distributed.
+- It is built with GTK 4 from the Ubuntu packages (libgtk-4-dev), which
+  are LGPL; Solid Copy links to GTK, it doesn't copy it.
+
+Thanks to Rene Hexel and the GTK project: https://www.gtk.org/

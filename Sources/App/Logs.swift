@@ -144,6 +144,7 @@ extension AppDelegate {
     // each, closed with OK; Copy puts the text on the clipboard.
     @objc func showBandConditions(_ sender: Any?) {
         let source = BandConditionsSource.shared
+        source.say = { Speaker.announce($0) }
         source.show = { [weak self] title, lines in self?.showMessage(title, details: lines.joined(separator: "\n")) }
         source.showConditions()
     }

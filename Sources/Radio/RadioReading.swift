@@ -256,3 +256,14 @@ struct RadioStatus: Equatable {
         return parts.compactMap { name, value in value.map { "\(name) \($0)" } }.joined(separator: ", ")
     }
 }
+
+extension RadioReading {
+    // 14060000 -> "14.06", 7025300 -> "7.0253": megahertz without trailing
+    // zeros, for speech.
+    static func trimmedMegahertz(_ hertz: Int) -> String {
+        var text = String(format: "%.6f", Double(hertz) / 1_000_000)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text
+    }
+}

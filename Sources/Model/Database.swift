@@ -15,7 +15,11 @@
 // needs (ADIF itself stores everything as text).
 
 import Foundation
-import SQLite3
+#if canImport(SQLite3)
+import SQLite3   // Apple's built-in SQLite
+#else
+import CSQLite   // Linux: the system's SQLite (Linux/CSQLite)
+#endif
 
 // Tells SQLite to make its own copy of text we hand it. (A C constant that
 // Swift can't see directly.)

@@ -26,6 +26,9 @@
 // asking only for newer log IDs would miss it.
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 enum QRZLogbookFetch {
     static let pageSize = 250

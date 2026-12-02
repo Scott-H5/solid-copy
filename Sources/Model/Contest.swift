@@ -70,7 +70,7 @@
 // all of this.
 
 import Foundation
-import CryptoKit
+
 
 struct Contest: Equatable {
     // How often a station may be worked.
@@ -1086,7 +1086,7 @@ enum ContestList {
         for file in Contest.startingFiles where written.contains(file.file) {
             let url = folder.appendingPathComponent(file.file)
             guard let earlier = Contest.earlierVersions[file.file], let data = try? Data(contentsOf: url),
-                  data.count < 64_000, earlier.contains(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined())
+                  data.count < 64_000, earlier.contains(SHA256.hex(data))
             else { continue }
             try? Data(file.text.utf8).write(to: url)
         }

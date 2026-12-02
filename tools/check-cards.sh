@@ -15,6 +15,6 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 xcrun swiftc Sources/Activity/*.swift -swift-version 5 Sources/Model/*.swift Sources/Import/*.swift Sources/Accessibility/*.swift \
   Sources/LogTable/*.swift Sources/EditContact/*.swift Sources/Settings/*.swift Sources/WSJTX/*.swift Sources/BandPlan/*.swift Sources/Rotor/*.swift Sources/LoTW/*.swift Sources/Export/*.swift Sources/Keyer/*.swift Sources/Radio/*.swift \
-  Sources/Spots/*.swift Sources/Lookup/*.swift tools/cards-check/main.swift -o "$WORK/check"
+  Sources/Spots/*.swift Sources/Net/*.swift Sources/Lookup/*.swift tools/cards-check/main.swift -o "$WORK/check"
 mkdir "$WORK/data"
 "$WORK/check" "$WORK/data" "$CARDS" "$LOG"

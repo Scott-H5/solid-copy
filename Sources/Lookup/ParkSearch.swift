@@ -99,7 +99,7 @@ final class ParkSearch {
     func left(_ field: NSTextField) {
         pause?.cancel()
         guard ParkList.shared.isAvailable else { return }
-        let parts = Self.parts(of: field.stringValue)
+        let parts = ParkList.parts(of: field.stringValue)
         guard let last = parts.last, ParkList.shared.park(last) == nil else {
             searches[ObjectIdentifier(field)] = nil
             return
@@ -117,7 +117,7 @@ final class ParkSearch {
     // says what's wrong and returns false. Without a list, anything goes.
     func resolve(_ field: NSTextField, label: String) -> Bool {
         guard ParkList.shared.isAvailable else { return true }
-        var parts = Self.parts(of: field.stringValue)
+        var parts = ParkList.parts(of: field.stringValue)
         // A whole reference ("US-1333") is taken even if it's not in the
         // list: a park newer than the list, say.
         for (index, part) in parts.enumerated()
@@ -189,11 +189,6 @@ final class ParkSearch {
     // "US-1333", "K-12345": letters or digits, a dash, then 4 or 5 digits.
     nonisolated static func isReference(_ text: String) -> Bool {
         text.uppercased().range(of: #"^[A-Z0-9]{1,4}-[0-9]{4,5}$"#, options: .regularExpression) != nil
-    }
-
-    // The parts of a field, split at commas: "US-1333, US-1334".
-    nonisolated static func parts(of text: String) -> [String] {
-        text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
     private static func lastPart(of text: String) -> String {

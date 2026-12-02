@@ -26,6 +26,9 @@
 // of a word in the reference, name or place.
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 struct Park: Equatable {
     var reference: String
@@ -52,6 +55,11 @@ struct Park: Equatable {
 
 @MainActor
 final class ParkList {
+    // The parts of a field, split at commas: "US-1333, US-1334".
+    nonisolated static func parts(of text: String) -> [String] {
+        text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
     static let shared = ParkList()
 
     static let sourceURL = URL(string: "https://pota.app/all_parks_ext.csv")!

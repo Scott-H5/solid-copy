@@ -23,6 +23,9 @@
 // refused whole, saying the line, rather than half imported.
 
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML   // Linux: XMLParser lives here
+#endif
 
 enum ADXImport {
 

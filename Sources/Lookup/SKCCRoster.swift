@@ -31,6 +31,9 @@
 // those lines are skipped.
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 // When an SKCC member joined and reached each level; nil if they haven't.
 struct SKCCDates: Equatable {

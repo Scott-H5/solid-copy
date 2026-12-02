@@ -24,6 +24,9 @@
 // leaves Notes out, and eQSL keeps Comment private anyway).
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 @MainActor
 enum EQSLUpload {

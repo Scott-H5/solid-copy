@@ -22,6 +22,9 @@
 // speaks when it changes (accessibility contract, rule 8).
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 struct Spot: Equatable {
     var source: String        // "POTA", "DX" or "SOTA"
@@ -104,7 +107,7 @@ struct Spot: Equatable {
               POTASpots.utcDay.string(from: qso.timeOn) == today else { return false }
         if source == "SOTA" { return qso["sota_ref"].uppercased() == reference.uppercased() }
         if !reference.isEmpty,
-           !ParkSearch.parts(of: qso["pota_ref"]).contains(where: { $0.uppercased() == reference.uppercased() }) {
+           !ParkList.parts(of: qso["pota_ref"]).contains(where: { $0.uppercased() == reference.uppercased() }) {
             return false
         }
         if let band, !qso["band"].isEmpty, qso["band"].lowercased() != band.lowercased() { return false }
@@ -209,8 +212,10 @@ final class SpotList {
     private var chimed: Set<String> = []
     private var lastChime: Date?
     static let chimeEvery: TimeInterval = 30
-    // How the sound is played; the checks listen in here.
-    var chime: () -> Void = { Alert.needed.play() }
+    // How the sound is played. The Mac app sets this (SpotsWindowController
+    // plays Alert.needed); the default is silent, so this file needs no
+    // Mac sound code.
+    var chime: () -> Void = {}
 
     init() {
         cluster.onSpot = { [weak self] spot in self?.add(spot) }

@@ -19,7 +19,7 @@
 
 import Foundation
 
-final class LogDatabase {
+public final class LogDatabase {
     let fileURL: URL
     private let database: Database
 
@@ -114,7 +114,7 @@ final class LogDatabase {
         names.map { "ALTER TABLE qso ADD COLUMN \($0) TEXT NOT NULL DEFAULT '';" }.joined(separator: "\n")
     }
 
-    init(fileURL: URL) throws {
+    public init(fileURL: URL) throws {
         self.fileURL = fileURL
         database = try Database(url: fileURL)
         try migrate()
@@ -171,7 +171,7 @@ final class LogDatabase {
     // for each field in LogField.swift.
     private static let fieldColumns = LogField.all.map(\.adif)
 
-    func insert(_ qso: QSO) throws {
+    public func insert(_ qso: QSO) throws {
         let now = Self.timestamp.string(from: Date())
         let columns = ["id", "call", "qso_date", "time_on"] + Self.fieldColumns + ["created_at", "updated_at"]
         let values = [qso.id.uuidString, qso.call, qso.adifDate, qso.adifTime]

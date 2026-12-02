@@ -27,6 +27,9 @@
 // unmarked.
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 // What a service said about one contact.
 enum ContactAnswer: Equatable {

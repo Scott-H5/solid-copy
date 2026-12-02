@@ -34,7 +34,6 @@
 // posts to the cluster are seen, so it's most, not all, of them.
 
 import Foundation
-import Network
 
 @MainActor
 final class DXCluster {
@@ -52,7 +51,10 @@ final class DXCluster {
     // "Connected to dxc.ve7cc.net", "Connecting…", "Couldn't connect…".
     private(set) var state = "Off."
 
-    private var connection: NWConnection?
+    // The open link, if any. `generation` counts connections, so an event
+    // from an old one is ignored once a new one has started.
+    private var link: TCPLink?
+    private var generation = 0
     // Window > Activity hears about the connection when it first comes up,
     // when it comes back, and when there's new trouble: not each retry.
     private var listedUp = false
@@ -99,37 +101,31 @@ final class DXCluster {
         listedProblem = nil
         retry?.cancel()
         loginTimer?.cancel()
-        connection?.cancel()
-        connection = nil
+        link?.cancel()
+        link = nil
         set("Off.")
     }
 
     private func connect(port: Int) {
-        guard running, let nwPort = NWEndpoint.Port(rawValue: UInt16(clamping: port)) else {
+        guard running, (1...65_535).contains(port) else {
             return set("The DX cluster's port isn't a number from 1 to 65535.")
         }
         buffer.removeAll()
         loggedIn = false
-        let options = NWProtocolTCP.Options()
-        // Keep-alives, so a quiet connection isn't dropped along the way.
-        options.enableKeepalive = true
-        options.keepaliveIdle = 60
-        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort,
-                                      using: NWParameters(tls: nil, tcp: options))
-        self.connection = connection
-        set("Connecting to \(host)…")
-        connection.stateUpdateHandler = { [weak self] newState in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.changed(newState, connection, port: port) }
-            }
+        generation += 1
+        let mine = generation
+        let link = TCPLink { [weak self] event in
+            MainActor.assumeIsolated { self?.handle(event, generation: mine, port: port) }
         }
-        connection.start(queue: .main)
+        self.link = link
+        set("Connecting to \(host)…")
+        link.connectTo(host: host, port: port)
     }
 
-    private func changed(_ newState: NWConnection.State, _ from: NWConnection, port: Int) {
-        guard from === connection else { return }
-        switch newState {
-        case .ready:
+    private func handle(_ event: TCPLink.Event, generation mine: Int, port: Int) {
+        guard mine == generation else { return }
+        switch event {
+        case .connected:
             set("Connected to \(host).")
             if listedProblem != nil {
                 Activity.shared.record("DX cluster", "Connection", ok: true, latest: "Connected again to \(host).")
@@ -138,26 +134,25 @@ final class DXCluster {
             }
             listedUp = true
             listedProblem = nil
-            receive(on: from, port: port)
             // If the node never asks for a call, send it anyway.
             loginTimer = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 8_000_000_000)
                 guard !Task.isCancelled else { return }
                 self?.logIn()
             }
-        case .failed(let error):
-            dropped("Couldn't connect to \(host): \(error.localizedDescription)", port: port)
-        case .waiting(let error):
-            dropped("Waiting to connect to \(host): \(error.localizedDescription)", port: port)
-        default:
-            break
+        case .failed(let why):
+            dropped("Couldn't connect to \(host): \(why)", port: port)
+        case .data(let data):
+            received(data)
+        case .closed(let why):
+            dropped("\(host) \(why)", port: port)
         }
     }
 
     // Lost: try again in 30 seconds, while still wanted.
     private func dropped(_ why: String, port: Int) {
-        connection?.cancel()
-        connection = nil
+        link?.cancel()
+        link = nil
         loginTimer?.cancel()
         if why != listedProblem {
             Activity.shared.record("DX cluster", "Connection", ok: false, latest: why)
@@ -169,22 +164,6 @@ final class DXCluster {
             try? await Task.sleep(nanoseconds: 30_000_000_000)
             guard !Task.isCancelled else { return }
             self?.connect(port: port)
-        }
-    }
-
-    private func receive(on connection: NWConnection, port: Int) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { [weak self] data, _, done, error in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self, connection === self.connection else { return }
-                    if let data, !data.isEmpty { self.received(data) }
-                    if done || error != nil {
-                        self.dropped("\(self.host) closed the connection.", port: port)
-                    } else {
-                        self.receive(on: connection, port: port)
-                    }
-                }
-            }
         }
     }
 
@@ -203,22 +182,23 @@ final class DXCluster {
     }
 
     private func logIn() {
-        guard !loggedIn, let connection else { return }
+        guard !loggedIn, let link else { return }
         loggedIn = true
         loginTimer?.cancel()
-        connection.send(content: Data((call + "\r\n").utf8), completion: .contentProcessed { _ in })
+        link.sendData(Data((call + "\r\n").utf8))
         // The node's own settings, once it's had a moment to log us in.
+        let mine = generation
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 3_000_000_000)
-            guard let self, connection === self.connection else { return }
+            guard let self, mine == self.generation else { return }
             self.send(self.commands)
         }
     }
 
     private func send(_ lines: [String]) {
-        guard let connection, !lines.isEmpty else { return }
+        guard let link, !lines.isEmpty else { return }
         let text = lines.map { $0 + "\r\n" }.joined()
-        connection.send(content: Data(text.utf8), completion: .contentProcessed { _ in })
+        link.sendData(Data(text.utf8))
     }
 
     private func set(_ newState: String) {
@@ -307,59 +287,5 @@ final class DXCluster {
         // 60 meters and 30 meters: channels and CW and data.
         if kilohertz >= 10_100 && kilohertz <= 10_150 { return "CW" }
         return ""
-    }
-}
-
-// Which countries, and which bands and modes for each, are in the log, for
-// "needed": a DX spot is needed if its country has never been worked, or
-// not on that band, or not in that kind of mode. Kept up to date as you
-// log: contacts added since last time are counted on; anything else (an
-// edit, a delete, an import) counts the log again.
-@MainActor
-final class WorkedCountries {
-    private var countries: Set<String> = []
-    private var bands: Set<String> = []
-    private var modes: Set<String> = []
-    private var counted = 0
-    private var lastID: UUID?
-
-    // Count the log again (when cty.dat has just arrived, say).
-    func reset() { counted = 0 }
-
-    // "new country", "new band", "new mode", or nil if not needed.
-    func needed(_ spot: Spot, country: Country?, log: [QSO]) -> String? {
-        needed(country: country, band: spot.band, modeGroup: spot.modeGroup, log: log)
-    }
-
-    // The same for the call in the logging form (CLAUDE.md item 6), with
-    // the band and mode it's on now. Mode groups as Spot.group: CW,
-    // Phone, Data.
-    func needed(country: Country?, band: String?, modeGroup: String, log: [QSO]) -> String? {
-        guard let country else { return nil }
-        update(log)
-        if !countries.contains(country.name) { return "new country" }
-        if let band, !band.isEmpty, !bands.contains(country.name + " " + band.lowercased()) { return "new band" }
-        if !modeGroup.isEmpty, !modes.contains(country.name + " " + modeGroup) { return "new mode" }
-        return nil
-    }
-
-    private func update(_ log: [QSO]) {
-        let appended = counted > 0 && log.count >= counted && log[counted - 1].id == lastID
-        if !appended {
-            countries = []
-            bands = []
-            modes = []
-            counted = 0
-        }
-        let table = Countries.shared
-        for qso in log[counted...] {
-            guard let name = table.country(of: qso.call)?.name else { continue }
-            countries.insert(name)
-            if !qso["band"].isEmpty { bands.insert(name + " " + qso["band"].lowercased()) }
-            let group = Spot.group(of: qso["mode"])
-            if !group.isEmpty { modes.insert(name + " " + group) }
-        }
-        counted = log.count
-        lastID = log.last?.id
     }
 }

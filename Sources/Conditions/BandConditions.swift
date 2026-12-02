@@ -27,6 +27,12 @@
 // short and plain; a file that isn't N0NBH's isn't used.
 
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML   // Linux: XMLParser lives here
+#endif
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // Linux: URLRequest and URLSession live here
+#endif
 
 struct BandConditions: Equatable {
     struct Band: Equatable {
@@ -290,7 +296,8 @@ final class BandConditionsSource {
         return await (flux, k)
     }
     var show: (_ title: String, _ lines: [String]) -> Void = { _, _ in }
-    var say: (String) -> Void = { Speaker.announce($0) }
+    // The Mac app sets this to Speaker.announce (Logs.swift); silent by default.
+    var say: (String) -> Void = { _ in }
 
     // Shows the conditions: the ones it has if they're under an hour old,
     // otherwise fetched first (said as "Getting band conditions").
