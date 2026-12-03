@@ -53,6 +53,12 @@ folder with two things in it: **Solid Copy.app** and this Read Me
 folder, then open it. It's signed and notarized, so macOS opens it
 without warnings. It needs macOS 14 (Sonoma) or later.
 
+### Linux
+
+A Linux version for Ubuntu (GNOME) is in its early stages: one logging
+window so far, built from source. How to build it, and what it does
+yet: [Linux/SolidCopyGTK/README.md](Linux/SolidCopyGTK/README.md).
+
 ### Updates
 
 From version 1.6.5, Solid Copy updates itself. The second time you open
