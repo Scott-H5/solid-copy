@@ -90,8 +90,10 @@ If something goes wrong, please say:
 - your version of macOS (Apple menu > About This Mac)
 - what kind of Mac it is (for example, a MacBook Air with an M2)
 
-Reply to the email that invited you, or open an issue at
-https://github.com/Scott-H5/solid-copy/issues.
+Email sc_feedback@icloud.com, or open an issue at
+https://github.com/Scott-H5/solid-copy/issues, where others can see it
+and add to it. Ideas and requests for new features are welcome both
+ways.
 
 ## First setup
 
