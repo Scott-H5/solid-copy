@@ -23,8 +23,24 @@ each file does and why, and has recipes for common changes.
     fill-ins are `Sources/Model/CWMessages.swift`; Settings > CW is
     `Sources/Settings/CWSettingsViewController.swift`.
 - `Sources/LogEntry`: the logging form.
-  - `LogEntryViewController.swift`: the fields, Tab order, and what
-    Return and Escape do.
+  - `LogEntryViewController.swift`: the form's stored properties,
+    building the window and the form (fields, Tab order), logging and
+    clearing. Its other jobs are extensions in files beside it, one
+    per job, so none grows too long to read (split 3 December 2026):
+    - `+Undo.swift`: Undo and Redo of logging and clearing.
+    - `+Radio.swift`: the radio pop-up and the Tuning, Offset, Power,
+      RF gain and Squelch controls.
+    - `+Search.swift`: the log's heading, Search the Log, Find This
+      Call in the Log.
+    - `+Keys.swift`: what Return, Escape, Shift-Tab and Up and Down do
+      in the fields, and leaving Callsign (club numbers, the contest
+      exchange, a spotted park).
+    - `+Spots.swift`: using a spot from the Spots window.
+    - `+Correcting.swift`: correcting a logged contact from the form.
+    - `+Dupes.swift`: dupes, and the DXCC entity and "needed".
+    - `+Lookup.swift`: the callsign lookup and what it shows and says.
+    Swift's `private` only reaches its own file, so what these files
+    share is internal; the rest stays private.
   - `FormTextField.swift`: the form's fields, and the field editor that
     sends pasted contacts (ADIF) to the log instead of into a field.
   - `ClockBar.swift`: the UTC and local clocks at the top. Only UTC is
@@ -379,7 +395,7 @@ logged; `startTime` falls back to now for another call or after 2 hours.
 ## Correcting a contact from the form
 
 Up Arrow in an empty Callsign (`stepThroughLog` in
-LogEntryViewController.swift) loads the newest contact into the form
+LogEntryViewController+Correcting.swift) loads the newest contact into the form
 (`startCorrecting`) and remembers its id in `correctingID`. While that's
 set, Return calls `saveCorrection` instead of logging a new contact: it
 takes the log's current copy, puts the form's fields in it, and saves it
@@ -406,7 +422,7 @@ clears it). Miles follow `Locale.measurementSystem`.
 ## Club numbers
 
 Leaving Callsign also calls `fillClubNumbers`
-(LogEntryViewController.swift), which asks `ClubNumbers.numbers` for the
+(LogEntryViewController+Keys.swift), which asks `ClubNumbers.numbers` for the
 call's SKCC, FISTS, LICW, CWops and your-own-club numbers
 (`LogField.clubNumberFields`). It walks the log newest first, taking each
 field's first non-empty value for the same main call (W1AW/P is W1AW),
@@ -819,7 +835,7 @@ lower-case letter means Command plus that letter.
    Kenwood or Elecraft radio. A rigctld you run (Hamlib NET rigctl) is
    asked the same things with `+f`, `+m` and `+l RFPOWER`.
 4. A good reading goes to the form (`radioChanged` in
-   LogEntryViewController.swift), which updates the radio pop-up's label
+   LogEntryViewController+Radio.swift), which updates the radio pop-up's label
    and fills the radio fields you
    haven't typed in. Pressing Return logs the latest reading for every
    radio field you didn't type, on the form or not.

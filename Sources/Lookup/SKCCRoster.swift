@@ -7,7 +7,7 @@
 // the internet. Nothing about you or your log is sent: it's a plain
 // download of a public file.
 //
-// It's used two ways (ClubNumbers.swift, LogEntryViewController.swift):
+// It's used two ways (ClubNumbers.swift, LogEntryViewController+Keys.swift):
 //   - Fill in: leaving Callsign puts the member's number in SKCC number,
 //     if it's empty, and says it with the lookup.
 //   - Check: an SKCC number you type is checked against the call. A

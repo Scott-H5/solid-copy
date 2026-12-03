@@ -292,7 +292,7 @@ it's scheduled for.
     Club numbers filled in are said with the lookup, at the lookup's
     speech level, with SKCC's award letters in words ("SKCC 12345
     Tribune"). *Done (SKCCRoster.swift, ClubNumbers.swift,
-    LogEntryViewController.swift).*
+    LogEntryViewController+Keys.swift).*
 
 37. **You always know which log is open, and switching loses nothing.**
     The window title names the log ("Solid Copy, Contest practice (test
