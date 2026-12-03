@@ -29,5 +29,22 @@
 	<string>public.app-category.utilities</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<!--
+	  Updates (Sources/App/Updates.swift, Sparkle). The feed is the
+	  latest GitHub release's appcast.xml. The public key checks each
+	  download's signature, made with the private key in the author's
+	  Keychain; a download that doesn't match is refused, and it's checked
+	  before it's unpacked. The installer service is how a sandboxed app
+	  is updated: Sparkle's helper does it. Automatic checks aren't set
+	  here, so Sparkle asks on the second launch whether to check daily.
+	-->
+	<key>SUFeedURL</key>
+	<string>https://github.com/Scott-H5/solid-copy/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>3sQth1BC7aniWON3wV56TUhelPtbxM50iPdykH2ick8=</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
 </dict>
 </plist>

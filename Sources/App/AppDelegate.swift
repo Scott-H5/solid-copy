@@ -50,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Settings.registerDefaults()
+        // Checking for a newer Solid Copy (Updates.swift), daily if allowed.
+        Updates.shared.start()
 
         // The log in use when Solid Copy last quit (LogList.swift). If it
         // won't open, the main log is tried before giving up, so a broken

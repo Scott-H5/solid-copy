@@ -16,6 +16,16 @@ options:
   deploymentTarget:
     macOS: "14.0"
 
+# Outside code (docs/CREDITS.md; CLAUDE.md's rule: maintained, from its
+# real source, version pinned, free to use and redistribute).
+packages:
+  # Sparkle: checks for a new version of Solid Copy and installs it
+  # (Updates.swift). MIT licence. Pinned to one release; to move to a
+  # newer one, change it here and read its release notes first.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
+
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -36,6 +46,8 @@ targets:
         # Everything else here is copied in: J38Key.jpg is the card
         # picture anyone can use (docs/CREDITS.md says where it's from).
         excludes: [Info.plist, SolidCopy.entitlements]
+    dependencies:
+      - package: Sparkle
     # Creates a scheme, which xcodebuild needs to build the target. The UI
     # tests (the accessibility audit, run by audit.sh) belong to it.
     scheme:

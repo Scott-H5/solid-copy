@@ -3,6 +3,24 @@
 Outside material that ships inside Solid Copy, where it's from, and why
 Solid Copy may use it.
 
+## Sparkle (updates)
+
+Solid Copy updates itself with Sparkle (Sources/App/Updates.swift):
+https://sparkle-project.org, source at
+https://github.com/sparkle-project/Sparkle.
+
+- Version 2.10.1, pinned exactly in project.yml (Swift Package Manager,
+  which checks the framework against the checksum Sparkle publishes).
+  Added 3 December 2026; maintained, its last change the day before.
+- Licence: MIT (copyright Andy Matuschak, Elgato Systems, Kornel
+  Lesiński, Mayur Pawashe, C.W. Betts, Petroules Corporation, Big Nerd
+  Ranch), with parts under the BSD licence (bsdiff, Colin Percival) and
+  an MIT-style one (sais-lite, Yuta Mori). All allow use and
+  redistribution, in a GPL-3.0 app too, with their notices kept. (To
+  do: show them in Solid Copy's About window.)
+- Its helpers are re-signed with the author's Developer ID when Solid
+  Copy is signed (tools/sign-app.sh); its code isn't changed.
+
 ## The J-38 card picture (macOS/J38Key.jpg)
 
 A photo of a J-38 straight key, offered in Settings > QSL Card ("Use the

@@ -917,3 +917,17 @@ All of this was found with Radio > Record Radio Log, which had rigctld
 write every command and every byte from the radio, with times. The menu
 items went with the bundled rigctld in v1.3; `rigctl -vvvvv` (Homebrew's
 hamlib) does the same job for a rigctld you run.
+
+## Updates
+
+`Sources/App/Updates.swift` wraps Sparkle (an outside framework, pinned in
+project.yml): Solid Copy > Check for Updates… and Check for Updates
+Automatically, and a launch option for trying a feed before publishing.
+Info.plist names the feed (the latest GitHub release's appcast.xml) and
+the public key that every update's signature must match. Because the app
+is sandboxed, Sparkle's installer helper replaces it; two entitlements
+let it reach that helper. `tools/sign-app.sh` signs Sparkle's helpers,
+the framework and the app, inside out, with the Developer ID (build.sh
+install and release.sh both use it); release.sh makes the update zip,
+and `tools/make-appcast.sh` signs it with the private key in the
+Keychain and writes appcast.xml with the release notes.

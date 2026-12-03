@@ -28,12 +28,17 @@ enum MainMenu {
         return menuBar
     }
 
-    // The menu named after the app: About, Hide, Quit.
+    // The menu named after the app: About, updates, Settings, Hide, Quit.
     private static func appMenu(appDelegate: AppDelegate) -> NSMenu {
         let menu = NSMenu(title: "Solid Copy")
         menu.addItem(withTitle: "About Solid Copy",
                      action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
                      keyEquivalent: "")
+        // Updates (Updates.swift), where Mac apps keep them. No shortcuts.
+        menu.addItem(withTitle: "Check for Updates…", action: #selector(Updates.checkForUpdates(_:)),
+                     keyEquivalent: "").target = Updates.shared
+        menu.addItem(withTitle: "Check for Updates Automatically", action: #selector(Updates.toggleAutomaticChecks(_:)),
+                     keyEquivalent: "").target = Updates.shared
         menu.addItem(.separator())
         let settings = menu.addItem(withTitle: "Settings…",
                                     action: #selector(AppDelegate.showSettings(_:)), keyEquivalent: ",")

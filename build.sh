@@ -75,9 +75,8 @@ cp -R "$BUILT" "$INSTALLED"
 IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
   | sed -n "s/.*\"\(Developer ID Application:[^\"]*($TEAM)\)\".*/\1/p" | head -1)"
 if [ -n "$IDENTITY" ]; then
-  codesign --force --deep --options runtime --timestamp=none \
-    --entitlements macOS/SolidCopy.entitlements --sign "$IDENTITY" "$INSTALLED"
-  codesign --verify --deep --strict "$INSTALLED"
+  # Inside out, so Sparkle's helpers are signed too (tools/sign-app.sh).
+  bash tools/sign-app.sh "$INSTALLED" "$IDENTITY"
   echo "Signed with $IDENTITY."
 fi
 echo "Installed: $INSTALLED"

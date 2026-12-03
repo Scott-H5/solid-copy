@@ -66,6 +66,10 @@ APP="$OUT/Solid Copy.app"
 ditto "$OUT/derived/Build/Products/Release/SolidCopy.app" "$APP"
 
 # Check the signature before sending anything to Apple.
+# Sparkle's helpers come signed ad hoc: signed with your Developer ID
+# here, inside out, with a timestamp, as notarizing needs
+# (tools/sign-app.sh).
+bash tools/sign-app.sh "$APP" "$IDENTITY" --timestamp
 codesign --verify --deep --strict --verbose=2 "$APP"
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
@@ -96,7 +100,16 @@ cp "macOS/Solid Copy Read Me.html" "$FOLDER/"
 ditto -c -k --keepParent "$FOLDER" "$ZIP"
 shasum -a 256 "$ZIP" > "$ZIP.sha256"
 
+# The update Sparkle installs (Sources/App/Updates.swift): the notarized
+# app alone at the top of a zip, as Sparkle expects; the zip above, with
+# the Read Me, is for downloading by hand. tools/make-appcast.sh signs it
+# and writes the feed, once the release notes are written.
+UPDATE="$OUT/Solid-Copy-$VERSION-$BUILD-update.zip"
+ditto -c -k --keepParent "$APP" "$UPDATE"
+
 echo
 echo "Ready to publish:"
 echo "  $(pwd)/$ZIP"
 echo "  $(pwd)/$ZIP.sha256"
+echo "  $(pwd)/$UPDATE"
+echo "Then, with the release notes written: bash tools/make-appcast.sh <notes.md>"

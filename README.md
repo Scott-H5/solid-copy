@@ -52,6 +52,18 @@ folder with two things in it: **Solid Copy.app** and this Read Me
 folder, then open it. It's signed and notarized, so macOS opens it
 without warnings. It needs macOS 14 (Sonoma) or later.
 
+### Updates
+
+From version 1.6.5, Solid Copy updates itself. The second time you open
+it, it asks whether to check for updates automatically (once a day).
+**Solid Copy > Check for Updates…** checks now, and **Check for Updates
+Automatically** (ticked when on) turns the daily check on or off. A new
+version is offered in a window with its release notes; **Install
+Update** downloads it, replaces Solid Copy and opens it again. Updates
+come from this project's GitHub releases, and each must be signed with
+the author's key, or Solid Copy refuses it. Updating is done by Sparkle
+(sparkle-project.org).
+
 This Read Me is also inside the app: **Help > Solid Copy Help**
 (Command-?) opens it in your web browser, with no internet needed, so
 it's there in the field too. **Help > Solid Copy on GitHub** opens the
