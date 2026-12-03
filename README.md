@@ -41,7 +41,8 @@ Solid Copy is an everyday logger, used on the air with VoiceOver. It:
   format (.sql), exports ADIF, ADX, CSV and Cabrillo, and backs up to a
   folder you choose
 
-See [docs/PLAN.md](docs/PLAN.md) for where it's headed.
+What comes next is shaped by the people using it: ideas and requests
+are welcome at sc_feedback@icloud.com or as an issue on GitHub.
 
 ## Installing
 
@@ -1552,12 +1553,11 @@ of them touch your Solid Copy log.
 - `tools/check-logs.sh`: separate logs and test logs
 - `tools/check-activity.sh`: the Window > Activity list
 - `tools/scale-check.sh 100000`: speed with a 100,000-contact log
-- `audit.sh`: Apple's accessibility audit. It takes over the screen for
-  about 9 minutes, so start it when you can leave the Mac alone.
+- `audit.sh`: Apple's accessibility audit. It takes over the screen,
+  for up to an hour, so start it when you can leave the Mac alone.
 
 ## Documents
 
-- [docs/PLAN.md](docs/PLAN.md): goals, decisions and phases
 - [docs/ACCESSIBILITY-CONTRACT.md](docs/ACCESSIBILITY-CONTRACT.md): the
   rules for focus and speech the app must keep
 - [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md): a guide to the code for

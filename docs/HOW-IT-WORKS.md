@@ -851,7 +851,8 @@ unplugged"; if another app holds it, "port in use". A silent radio is
 "not answering", after a second per question. Changes are sent with
 "ID;" after them: the radio answers "ID" once it has taken them, and a
 "?" means it refused one, so the next choice is tried. Which commands
-are radio-tested and which are not is listed in docs/PLAN.md, Phase 3.
+are radio-tested and which are not is marked beside each one in
+`Sources/Radio/KenwoodCAT.swift`.
 
 ## How tuning works
 
