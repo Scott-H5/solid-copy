@@ -16,8 +16,8 @@ https://github.com/sparkle-project/Sparkle.
   Lesiński, Mayur Pawashe, C.W. Betts, Petroules Corporation, Big Nerd
   Ranch), with parts under the BSD licence (bsdiff, Colin Percival) and
   an MIT-style one (sais-lite, Yuta Mori). All allow use and
-  redistribution, in a GPL-3.0 app too, with their notices kept. (To
-  do: show them in Solid Copy's About window.)
+  redistribution, in a GPL-3.0 app too, with their notices kept: the
+  whole licence is in Solid Copy's About window (macOS/Credits.html).
 - Its helpers are re-signed with the author's Developer ID when Solid
   Copy is signed (tools/sign-app.sh); its code isn't changed.
 

@@ -29,6 +29,10 @@
 	<string>public.app-category.utilities</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<!-- Shown in About Solid Copy, under the version; the rest is in
+	     Credits.html. -->
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Scott Howell, N3BYY</string>
 	<!--
 	  Updates (Sources/App/Updates.swift, Sparkle). The feed is the
 	  latest GitHub release's appcast.xml. The public key checks each
